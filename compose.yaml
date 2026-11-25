@@ -1,0 +1,23 @@
+# Local development services. Started automatically by `./gradlew bootRun` (spring-boot-docker-compose).
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: sale_project
+      POSTGRES_USER: sale_project
+      POSTGRES_PASSWORD: sale_project
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18+ images store data under /var/lib/postgresql (not /var/lib/postgresql/data)
+      - postgres-data:/var/lib/postgresql
+
+  mailpit:
+    # Fake SMTP server for development: web UI at http://localhost:8025
+    image: axllent/mailpit:v1.27
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  postgres-data:
