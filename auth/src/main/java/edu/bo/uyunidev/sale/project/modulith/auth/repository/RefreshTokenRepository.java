@@ -1,6 +1,6 @@
 package edu.bo.uyunidev.sale.project.modulith.auth.repository;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -21,7 +21,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
 
     @Modifying
     @Query("""
-            update RefreshTokenEntity t set t.revokedAt = :now
+            update RefreshTokenEntity t set t.revokedAt = :revokedAt
             where t.user.id = :userId and t.revokedAt is null""")
-    int revokeAllActiveByUserId(@Param("userId") Long userId, @Param("now") Instant now);
+    void revokeAllActiveOf(@Param("userId") Long userId, @Param("revokedAt") LocalDateTime revokedAt);
 }

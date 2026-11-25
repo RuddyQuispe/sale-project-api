@@ -9,6 +9,4 @@ import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByUsername(String username);
-
-    Optional<UserEntity> findByEmail(String email);
 }

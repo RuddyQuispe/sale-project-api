@@ -7,7 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.Set;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import jakarta.servlet.http.Cookie;
 
@@ -23,7 +24,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import edu.bo.uyunidev.sale.project.modulith.auth.entity.Role;
 import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
 import edu.bo.uyunidev.sale.project.modulith.auth.repository.UserRepository;
 
@@ -48,8 +48,11 @@ class LoginAndRefreshTest {
     void createUser() {
         jdbc.update("DELETE FROM refresh_tokens");
         jdbc.update("DELETE FROM users WHERE username <> 'admin'");
-        UserEntity user = new UserEntity("seller", "Seller@Example.com", Set.of(Role.USER));
-        user.changePassword(passwordEncoder.encode(PASSWORD));
+        UserEntity user = new UserEntity();
+        user.setUsername("seller");
+        user.setEmail("seller@example.com");
+        user.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        user.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         users.save(user);
     }
 
@@ -63,7 +66,6 @@ class LoginAndRefreshTest {
                 .andExpect(jsonPath("$.expires_in").value(900))
                 .andExpect(jsonPath("$.user.username").value("seller"))
                 .andExpect(jsonPath("$.user.email").value("seller@example.com"))
-                .andExpect(jsonPath("$.user.roles[0]").value("USER"))
                 .andExpect(jsonPath("$.user.password_hash").doesNotExist())
                 .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.refresh_token").doesNotExist())
@@ -93,6 +95,7 @@ class LoginAndRefreshTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.detail").value("Invalid username or password"))
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"))
                 .andExpect(header().doesNotExist("Set-Cookie"));
     }
 
@@ -151,14 +154,16 @@ class LoginAndRefreshTest {
 
         mvc.perform(refresh(first))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Invalid or expired refresh token"))
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_REFRESH_TOKEN"));
         mvc.perform(refresh(second)).andExpect(status().isUnauthorized());
     }
 
     @Test
     void expiredRefreshTokenIsRejected() throws Exception {
         String token = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
-        jdbc.update("UPDATE refresh_tokens SET expires_at = now() - interval '1 second'");
+        jdbc.update("UPDATE refresh_tokens SET expires_at = TIMESTAMP '2000-01-01 00:00:00'");
 
         mvc.perform(refresh(token)).andExpect(status().isUnauthorized());
     }

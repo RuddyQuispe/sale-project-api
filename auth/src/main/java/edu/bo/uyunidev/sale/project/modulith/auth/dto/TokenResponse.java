@@ -11,8 +11,4 @@ public record TokenResponse(
         @JsonProperty("token_type") String tokenType,
         @JsonProperty("expires_in") long expiresIn,
         UserDto user) {
-
-    public static TokenResponse bearer(String accessToken, long expiresInSeconds, UserDto user) {
-        return new TokenResponse(accessToken, "Bearer", expiresInSeconds, user);
-    }
 }

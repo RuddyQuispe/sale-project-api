@@ -7,10 +7,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/**
- * Random, single-purpose tokens (refresh, password reset). Only their SHA-256 hash is persisted,
- * so a leaked database does not expose usable tokens.
- */
+/** Random single-use tokens. Only their SHA-256 hash is persisted, so a leaked database exposes no usable token. */
 final class OpaqueTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();

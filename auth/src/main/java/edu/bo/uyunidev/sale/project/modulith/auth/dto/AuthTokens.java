@@ -1,8 +1,7 @@
-package edu.bo.uyunidev.sale.project.modulith.auth.service;
+package edu.bo.uyunidev.sale.project.modulith.auth.dto;
 
 import java.time.Duration;
 
-import edu.bo.uyunidev.sale.project.modulith.auth.dto.UserDto;
 import edu.bo.uyunidev.sale.project.modulith.security.AccessToken;
 
 /** Result of a successful login or refresh. */

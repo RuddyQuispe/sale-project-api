@@ -1,6 +1,6 @@
 package edu.bo.uyunidev.sale.project.modulith.auth.entity;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,14 +12,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+/** A refresh token is identified by the SHA-256 of its value; the raw value is never stored. */
 @Entity
 @Table(name = "refresh_tokens")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class RefreshTokenEntity {
 
     @Id
@@ -34,30 +36,11 @@ public class RefreshTokenEntity {
     private String tokenHash;
 
     @Column(name = "expires_at", nullable = false)
-    private Instant expiresAt;
+    private LocalDateTime expiresAt;
 
     @Column(name = "revoked_at")
-    private Instant revokedAt;
+    private LocalDateTime revokedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    public RefreshTokenEntity(UserEntity user, String tokenHash, Instant createdAt, Instant expiresAt) {
-        this.user = user;
-        this.tokenHash = tokenHash;
-        this.createdAt = createdAt;
-        this.expiresAt = expiresAt;
-    }
-
-    public boolean isRevoked() {
-        return revokedAt != null;
-    }
-
-    public boolean isExpired(Instant now) {
-        return !now.isBefore(expiresAt);
-    }
-
-    public void revoke(Instant now) {
-        this.revokedAt = now;
-    }
+    private LocalDateTime createdAt;
 }
