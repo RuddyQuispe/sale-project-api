@@ -35,3 +35,5 @@ app:
       # (generate one with: head -c 32 /dev/urandom | base64)
       secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
       access-token-ttl: 15m
+  auth:
+    refresh-token-ttl: 7d
