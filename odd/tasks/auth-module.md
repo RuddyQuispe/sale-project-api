@@ -15,7 +15,7 @@ Branch: `feature/auth-module` · Delivery: ask-on-risk · Runner: `./gradlew tes
 
 ## Tasks
 - [x] T1 S1,S2 infra: compose, Flyway, yaml, Testcontainers test setup — inline
-- [ ] T2 S3 security: JwtTokenService + PasswordEncoder + test — inline (Risk: item 2)
+- [x] T2 S3 security: JwtTokenService + PasswordEncoder + test — inline (Risk: item 2)
 - [ ] T3 S4,S6,S7,S10 auth: entities, migrations, login, refresh + tests — inline (Risk: item 2, 4)
 - [ ] T4 S8,S9 auth: forgot/reset + mail + tests — inline (Risk: item 2)
 
@@ -24,3 +24,4 @@ Branch: `feature/auth-module` · Delivery: ask-on-risk · Runner: `./gradlew tes
 - L2 Scope reduced for React SPA: `/me` dropped (login/refresh return UserDto); `password/change` pending decision. Phase B: logout, POST /users (admin).
 - L3 (2026-11-25) "procede cno F1" → Phase A, approach A.
 - L4 Decision: roles stored as `@ElementCollection` (`user_roles(user_id, role)`) instead of a `roles` catalog table; enum enforced by CHECK. Tests bypass Boot's default security filter (`addFilters = false`) until the security step.
+- L5 Finding: Spring Security 7 default JwtDecoder validator only accepts `typ: JWT`; the security step must configure `JwtTypeValidator("at+jwt")`.

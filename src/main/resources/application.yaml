@@ -25,3 +25,13 @@ spring:
     # Errors rendered as application/problem+json (RFC 9457)
     problemdetails:
       enabled: true
+
+app:
+  security:
+    jwt:
+      issuer: sale-project-api
+      audience: sale-project-web
+      # Development-only key. Every other environment MUST override it with APP_SECURITY_JWT_SECRET
+      # (generate one with: head -c 32 /dev/urandom | base64)
+      secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+      access-token-ttl: 15m
