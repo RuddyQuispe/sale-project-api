@@ -1,3 +1,3 @@
 rootProject.name = "sale-project-api"
 
-include("security", "auth", "inventory", "order")
+include("security", "notification", "auth", "inventory", "order")

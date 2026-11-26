@@ -37,3 +37,5 @@ app:
       access-token-ttl: 15m
   auth:
     refresh-token-ttl: 7d
+  notification:
+    mail-from: ${APP_NOTIFICATION_MAIL_FROM:no-reply@sale-project.local}
