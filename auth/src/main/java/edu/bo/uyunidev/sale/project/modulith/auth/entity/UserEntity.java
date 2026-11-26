@@ -39,4 +39,11 @@ public class UserEntity {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    /** SHA-256 (hex) of the latest emailed reset token; null when none was requested. Valid only until resetTokenExpiresAt. */
+    @Column(name = "reset_token_hash", unique = true, length = 64)
+    private String resetTokenHash;
+
+    @Column(name = "reset_token_expires_at")
+    private LocalDateTime resetTokenExpiresAt;
 }

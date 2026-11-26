@@ -13,10 +13,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.AuthTokens;
+import edu.bo.uyunidev.sale.project.modulith.auth.dto.ForgotPasswordRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.LoginRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.TokenResponse;
 import edu.bo.uyunidev.sale.project.modulith.auth.mapper.AuthMapper;
 import edu.bo.uyunidev.sale.project.modulith.auth.spec.AuthService;
+import edu.bo.uyunidev.sale.project.modulith.auth.spec.PasswordRecoveryService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -29,6 +31,7 @@ class AuthController {
     private static final String REFRESH_COOKIE_PATH = "/api/auth";
 
     private final AuthService authService;
+    private final PasswordRecoveryService passwordRecoveryService;
     private final AuthMapper mapper;
 
     @PostMapping("/login")
@@ -39,6 +42,13 @@ class AuthController {
     @PostMapping("/refresh")
     ResponseEntity<TokenResponse> refresh(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
         return tokenResponse(authService.refresh(refreshToken));
+    }
+
+    /** Always 202, whether or not the email is registered, so accounts cannot be enumerated. */
+    @PostMapping("/forgot-password")
+    ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordRecoveryService.requestPasswordReset(request.email());
+        return ResponseEntity.accepted().build();
     }
 
     /** RFC 6749 section 5.1: token responses must not be cached. */

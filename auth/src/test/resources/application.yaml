@@ -8,6 +8,9 @@ spring:
       - classpath:db/migration/auth
     placeholders:
       admin_email: admin@test.local
+  # Never reached: tests mock NotificationService, but the mail sender bean still needs a host
+  mail:
+    host: localhost
   mvc:
     problemdetails:
       enabled: true
@@ -21,3 +24,5 @@ app:
       access-token-ttl: 15m
   auth:
     refresh-token-ttl: 7d
+    password-reset-token-ttl: 30m
+    password-reset-url: http://localhost:5173/reset-password

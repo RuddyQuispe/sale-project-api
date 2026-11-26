@@ -37,5 +37,7 @@ app:
       access-token-ttl: 15m
   auth:
     refresh-token-ttl: 7d
+    password-reset-token-ttl: 30m
+    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
   notification:
     mail-from: ${APP_NOTIFICATION_MAIL_FROM:no-reply@sale-project.local}
