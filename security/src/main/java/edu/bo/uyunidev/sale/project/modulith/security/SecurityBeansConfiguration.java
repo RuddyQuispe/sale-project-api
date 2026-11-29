@@ -18,6 +18,11 @@ class SecurityBeansConfiguration {
         return new JwtTokenService(jwtEncoder(properties), properties);
     }
 
+    @Bean
+    TotpService totpService() {
+        return new TotpService();
+    }
+
     static JwtEncoder jwtEncoder(JwtProperties properties) {
         return NimbusJwtEncoder.withSecretKey(properties.signingKey()).build();
     }

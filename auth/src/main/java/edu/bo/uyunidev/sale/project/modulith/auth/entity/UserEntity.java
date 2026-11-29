@@ -46,4 +46,16 @@ public class UserEntity {
 
     @Column(name = "reset_token_expires_at")
     private LocalDateTime resetTokenExpiresAt;
+
+    /** Authenticator-app secret, encrypted; null until the user starts the enrollment. */
+    @Column(name = "totp_secret_ciphertext")
+    private String totpSecretCiphertext;
+
+    /** Null while the enrollment is pending: the QR code was shown but no valid code was typed yet. */
+    @Column(name = "totp_confirmed_at")
+    private LocalDateTime totpConfirmedAt;
+
+    /** Step of the last accepted code, so the same code cannot be used twice. */
+    @Column(name = "totp_last_used_step")
+    private Long totpLastUsedStep;
 }
