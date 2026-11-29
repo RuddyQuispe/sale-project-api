@@ -11,7 +11,9 @@ import lombok.RequiredArgsConstructor;
 public enum AuthErrorCode {
 
     AUTH_INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid username or password"),
-    AUTH_INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token");
+    AUTH_INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token"),
+    AUTH_INVALID_RESET_TOKEN(HttpStatus.BAD_REQUEST, "Invalid or expired password reset link"),
+    AUTH_INVALID_MFA_CODE(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
 
     private final HttpStatus status;
     private final String message;

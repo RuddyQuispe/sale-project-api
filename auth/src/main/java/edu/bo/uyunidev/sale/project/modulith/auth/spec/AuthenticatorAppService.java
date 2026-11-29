@@ -4,8 +4,8 @@ package edu.bo.uyunidev.sale.project.modulith.auth.spec;
 public interface AuthenticatorAppService {
 
     /**
-     * Generates a new secret for the user, replacing a pending one, and returns the otpauth URI that the client
-     * renders as a QR code.
+     * Returns the otpauth URI that the client renders as a QR code, generating the secret on the first call and
+     * returning the same pending one afterwards.
      *
      * @throws IllegalStateException if the user already confirmed an authenticator app
      */

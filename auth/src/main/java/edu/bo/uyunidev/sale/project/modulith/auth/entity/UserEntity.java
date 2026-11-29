@@ -35,7 +35,7 @@ public class UserEntity {
     private String passwordHash;
 
     @Column(nullable = false)
-    private boolean enabled = true;
+    private Boolean enabled = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -46,6 +46,10 @@ public class UserEntity {
 
     @Column(name = "reset_token_expires_at")
     private LocalDateTime resetTokenExpiresAt;
+
+    /** Wrong authenticator codes typed with the current reset link. */
+    @Column(name = "reset_failed_attempts", nullable = false)
+    private Integer resetFailedAttempts = 0;
 
     /** Authenticator-app secret, encrypted; null until the user starts the enrollment. */
     @Column(name = "totp_secret_ciphertext")

@@ -33,6 +33,11 @@ class AuthenticatorAppServiceImpl implements AuthenticatorAppService {
         if (user.getTotpConfirmedAt() != null) {
             throw new IllegalStateException("User " + user.getId() + " already confirmed an authenticator app");
         }
+        // A pending secret is reused: a reload or a retried request must not invalidate a QR code already scanned
+        if (user.getTotpSecretCiphertext() != null) {
+            byte[] pending = this.mfaSecretEncryptor.decrypt(HexFormat.of().parseHex(user.getTotpSecretCiphertext()));
+            return this.totpService.otpauthUri(this.properties.issuer(), user.getUsername(), pending);
+        }
         byte[] secret = this.totpService.newSecret();
         user.setTotpSecretCiphertext(HexFormat.of().formatHex(this.mfaSecretEncryptor.encrypt(secret)));
         user.setTotpLastUsedStep(null);

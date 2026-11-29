@@ -49,7 +49,7 @@ class AuthServiceImpl implements AuthService {
         boolean passwordMatches = this.passwordEncoder.matches(password, storedHash);
 
         UserEntity authenticated = user
-                .filter(candidate -> passwordMatches && candidate.isEnabled() && candidate.getPasswordHash() != null)
+                .filter(candidate -> passwordMatches && Boolean.TRUE.equals(candidate.getEnabled()) && candidate.getPasswordHash() != null)
                 .orElseThrow(InvalidCredentialsException::new);
 
         return this.issueTokens(authenticated);
@@ -70,7 +70,7 @@ class AuthServiceImpl implements AuthService {
             this.refreshTokens.revokeAllActiveOf(user.getId(), now);
             throw new InvalidRefreshTokenException();
         }
-        if (!now.isBefore(current.getExpiresAt()) || !user.isEnabled()) {
+        if (!now.isBefore(current.getExpiresAt()) || !Boolean.TRUE.equals(user.getEnabled())) {
             throw new InvalidRefreshTokenException();
         }
 

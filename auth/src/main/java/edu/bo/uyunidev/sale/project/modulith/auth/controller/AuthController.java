@@ -13,7 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.AuthTokens;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.ForgotPasswordRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.LoginRequest;
+import edu.bo.uyunidev.sale.project.modulith.auth.dto.ResetPasswordRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.TokenResponse;
+import edu.bo.uyunidev.sale.project.modulith.auth.dto.VerifyResetTokenRequest;
+import edu.bo.uyunidev.sale.project.modulith.auth.dto.VerifyResetTokenResponse;
 import edu.bo.uyunidev.sale.project.modulith.auth.mapper.AuthMapper;
 import edu.bo.uyunidev.sale.project.modulith.auth.spec.AuthService;
 import edu.bo.uyunidev.sale.project.modulith.auth.spec.PasswordRecoveryService;
@@ -47,6 +50,20 @@ class AuthController {
     ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         this.passwordRecoveryService.requestPasswordReset(request.email());
         return ResponseEntity.accepted().build();
+    }
+
+    /** No-store: the response may carry the authenticator secret inside the otpauth URI. */
+    @PostMapping("/verify-reset-token")
+    ResponseEntity<VerifyResetTokenResponse> verifyResetToken(@Valid @RequestBody VerifyResetTokenRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(this.passwordRecoveryService.verifyResetToken(request.token()));
+    }
+
+    @PostMapping("/reset-password")
+    ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        this.passwordRecoveryService.resetPassword(request.token(), request.newPassword(), request.totpCode());
+        return ResponseEntity.noContent().build();
     }
 
     /**

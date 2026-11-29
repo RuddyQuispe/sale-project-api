@@ -61,12 +61,12 @@ class AuthenticatorAppServiceImplTest {
     }
 
     @Test
-    void newEnrollmentReplacesThePendingSecret() {
-        authenticatorApp.startEnrollment(sellerId);
+    void repeatedEnrollmentKeepsThePendingSecretSoAnAlreadyScannedQrStillWorks() {
+        String firstUri = authenticatorApp.startEnrollment(sellerId);
         byte[] first = secretOf(seller());
-        authenticatorApp.startEnrollment(sellerId);
 
-        assertThat(secretOf(seller())).isNotEqualTo(first);
+        assertThat(authenticatorApp.startEnrollment(sellerId)).isEqualTo(firstUri);
+        assertThat(secretOf(seller())).isEqualTo(first);
     }
 
     @Test
