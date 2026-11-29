@@ -47,9 +47,13 @@ public class UserEntity {
     @Column(name = "reset_token_expires_at")
     private LocalDateTime resetTokenExpiresAt;
 
-    /** Wrong authenticator codes typed with the current reset link. */
+    /** Wrong authenticator codes counting toward the next lock; a new link keeps it, a success or the lock clears it. */
     @Column(name = "reset_failed_attempts", nullable = false)
     private Integer resetFailedAttempts = 0;
+
+    /** Password resets by authenticator code are refused until this instant. */
+    @Column(name = "mfa_locked_until")
+    private LocalDateTime mfaLockedUntil;
 
     /** Authenticator-app secret, encrypted; null until the user starts the enrollment. */
     @Column(name = "totp_secret_ciphertext")

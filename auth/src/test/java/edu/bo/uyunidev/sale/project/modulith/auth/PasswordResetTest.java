@@ -157,21 +157,35 @@ class PasswordResetTest {
     }
 
     @Test
-    void newLinkRestartsTheWrongCodeCount() throws Exception {
+    void wrongCodesAddUpAcrossLinksAndFiveOfThemLockTheResetForFifteenMinutes() throws Exception {
         mvc.perform(verifyResetToken(TOKEN)).andExpect(status().isOk());
-        String wrongCode = this.currentCode().equals("000000") ? "111111" : "000000";
         for (int attempt = 1; attempt <= 4; attempt++) {
-            mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, wrongCode)).andExpect(status().isUnauthorized());
+            mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, this.wrongCode())).andExpect(status().isUnauthorized());
         }
+        String secondLink = this.requestNewLink();
+        mvc.perform(verifyResetToken(secondLink)).andExpect(status().isOk());
+        mvc.perform(resetPassword(secondLink, NEW_PASSWORD, this.wrongCode())).andExpect(status().isUnauthorized());
 
-        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"seller@example.com\"}")).andExpect(status().isAccepted());
-        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
-        verify(notificationService).sendEmail(anyString(), anyString(), body.capture());
-        String newToken = body.getValue().split("token=")[1].split("\\s")[0];
+        String thirdLink = this.requestNewLink();
+        mvc.perform(verifyResetToken(thirdLink)).andExpect(status().isOk());
+        mvc.perform(resetPassword(thirdLink, NEW_PASSWORD, this.currentCode()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AUTH_MFA_LOCKED"));
+        assertThat(seller().getMfaLockedUntil())
+                .isCloseTo(LocalDateTime.now().plusMinutes(15), org.assertj.core.api.Assertions.within(1, java.time.temporal.ChronoUnit.MINUTES));
 
-        mvc.perform(resetPassword(newToken, NEW_PASSWORD, wrongCode)).andExpect(status().isUnauthorized());
-        mvc.perform(resetPassword(newToken, NEW_PASSWORD, this.currentCode())).andExpect(status().isNoContent());
+        jdbc.update("UPDATE users SET mfa_locked_until = now() - interval '1 second' WHERE id = ?", sellerId);
+        mvc.perform(resetPassword(thirdLink, NEW_PASSWORD, this.currentCode())).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void newLinkDiscardsThePendingSecretSoAnOldLinkCannotLeakTheFinalOne() throws Exception {
+        String firstUri = this.otpauthUriOf(verifyResetToken(TOKEN));
+
+        String secondLink = this.requestNewLink();
+        String secondUri = this.otpauthUriOf(verifyResetToken(secondLink));
+
+        assertThat(secondUri).startsWith("otpauth://totp/").isNotEqualTo(firstUri);
     }
 
     @Test
@@ -236,6 +250,24 @@ class PasswordResetTest {
             status().isBadRequest().match(result);
             jsonPath("$.code").value("AUTH_INVALID_RESET_TOKEN").match(result);
         };
+    }
+
+    private String requestNewLink() throws Exception {
+        org.mockito.Mockito.clearInvocations(notificationService);
+        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"seller@example.com\"}")).andExpect(status().isAccepted());
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).sendEmail(anyString(), anyString(), body.capture());
+        return body.getValue().split("token=")[1].split("\\s")[0];
+    }
+
+    private String otpauthUriOf(MockHttpServletRequestBuilder verifyRequest) throws Exception {
+        String body = mvc.perform(verifyRequest).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.otpauthUri");
+    }
+
+    private String wrongCode() {
+        return this.currentCode().equals("000000") ? "111111" : "000000";
     }
 
     private String currentCode() {

@@ -1,5 +1,6 @@
 package edu.bo.uyunidev.sale.project.modulith.auth.service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Locale;
 
@@ -14,6 +15,7 @@ import edu.bo.uyunidev.sale.project.modulith.auth.dto.VerifyResetTokenResponse;
 import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
 import edu.bo.uyunidev.sale.project.modulith.auth.exception.InvalidMfaCodeException;
 import edu.bo.uyunidev.sale.project.modulith.auth.exception.InvalidResetTokenException;
+import edu.bo.uyunidev.sale.project.modulith.auth.exception.MfaLockedException;
 import edu.bo.uyunidev.sale.project.modulith.auth.repository.RefreshTokenRepository;
 import edu.bo.uyunidev.sale.project.modulith.auth.repository.UserRepository;
 import edu.bo.uyunidev.sale.project.modulith.auth.spec.AuthenticatorAppService;
@@ -25,8 +27,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
 
-    /** Wrong codes allowed per link, so a stolen link cannot be used to brute-force the 6 digits. */
+    /** Wrong codes per account before the lock, so a reader of the mailbox cannot brute-force the 6 digits. */
     private static final int MAX_MFA_ATTEMPTS = 5;
+    private static final Duration MFA_LOCK_DURATION = Duration.ofMinutes(15);
 
     private final UserRepository users;
     private final RefreshTokenRepository refreshTokens;
@@ -48,7 +51,11 @@ class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
         String token = OpaqueTokens.generate();
         user.setResetTokenHash(OpaqueTokens.hash(token));
         user.setResetTokenExpiresAt(LocalDateTime.now().plus(this.properties.passwordResetTokenTtl()));
-        user.setResetFailedAttempts(0);
+        // An unconfirmed secret dies with its link: whoever saw an older link must not learn the one finally scanned
+        if (user.getTotpConfirmedAt() == null) {
+            user.setTotpSecretCiphertext(null);
+            user.setTotpLastUsedStep(null);
+        }
 
         String body = """
                 We received a request to reset your password.
@@ -80,20 +87,26 @@ class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
     @Transactional(noRollbackFor = InvalidMfaCodeException.class)
     public void resetPassword(String token, String newPassword, String totpCode) {
         UserEntity user = this.userWithValidResetLink(token);
+        LocalDateTime now = LocalDateTime.now();
+        if (user.getMfaLockedUntil() != null && now.isBefore(user.getMfaLockedUntil())) {
+            throw new MfaLockedException();
+        }
         if (!this.authenticatorApp.verify(user.getId(), totpCode)) {
-            // noRollbackFor keeps this count: each wrong code brings the link closer to being invalidated
+            // noRollbackFor keeps this count, and a new link does not reset it, so guesses add up per account
             user.setResetFailedAttempts(user.getResetFailedAttempts() + 1);
             if (user.getResetFailedAttempts() >= MAX_MFA_ATTEMPTS) {
+                user.setMfaLockedUntil(now.plus(MFA_LOCK_DURATION));
+                user.setResetFailedAttempts(0);
                 user.setResetTokenHash(null);
                 user.setResetTokenExpiresAt(null);
             }
             throw new InvalidMfaCodeException();
         }
-        LocalDateTime now = LocalDateTime.now();
         user.setPasswordHash(this.passwordEncoder.encode(newPassword));
         user.setResetTokenHash(null);
         user.setResetTokenExpiresAt(null);
         user.setResetFailedAttempts(0);
+        user.setMfaLockedUntil(null);
         if (user.getTotpConfirmedAt() == null) {
             user.setTotpConfirmedAt(now);
         }
