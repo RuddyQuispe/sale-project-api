@@ -13,6 +13,7 @@ app:
     jwt:
       secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
   auth:
+    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
     mfa:
       encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
       encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}

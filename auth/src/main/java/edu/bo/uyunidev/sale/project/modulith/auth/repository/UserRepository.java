@@ -13,9 +13,9 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByUsername(String username);
 
-    /** Locks the row so simultaneous reset requests of one user run in order and the last link emailed is the valid one. */
+    /** Locks the row so simultaneous reset requests of one user run one after another. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<UserEntity> findByEmail(String email);
+    Optional<UserEntity> findLockedByEmail(String email);
 
     /** Locks the row so two simultaneous requests cannot both consume the same authenticator code. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
