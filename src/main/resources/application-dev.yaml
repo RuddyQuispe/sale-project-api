@@ -1,0 +1,18 @@
+# Local development profile, activated by bootRun.
+# Each value comes from the environment or from a git-ignored .env file in the project root, e.g.:
+#   APP_SECURITY_JWT_SECRET=<head -c 32 /dev/urandom | base64>
+#   APP_AUTH_MFA_ENCRYPTION_PASSWORD=<any long random string>
+#   APP_AUTH_MFA_ENCRYPTION_SALT=<head -c 8 /dev/urandom | xxd -p>
+# The fallbacks below are public and must never be used outside a developer machine.
+spring:
+  config:
+    import: optional:file:.env[.properties]
+
+app:
+  security:
+    jwt:
+      secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+  auth:
+    mfa:
+      encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
+      encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}
