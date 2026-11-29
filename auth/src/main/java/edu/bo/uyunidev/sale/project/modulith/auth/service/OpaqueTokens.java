@@ -11,13 +11,12 @@ import java.util.HexFormat;
 final class OpaqueTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final int TOKEN_BYTES = 32;
 
     private OpaqueTokens() {
     }
 
     static String generate() {
-        byte[] bytes = new byte[TOKEN_BYTES];
+        byte[] bytes = new byte[32]; // 256 bits of entropy
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
