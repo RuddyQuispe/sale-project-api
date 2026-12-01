@@ -26,3 +26,7 @@ app:
     refresh-token-ttl: 7d
     password-reset-token-ttl: 30m
     password-reset-url: http://localhost:5173/reset-password
+    mfa:
+      issuer: Sale Project
+      encryption-password: test-only-mfa-password
+      encryption-salt: 5c0744940b5c369b

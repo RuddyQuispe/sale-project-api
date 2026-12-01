@@ -39,5 +39,9 @@ app:
     refresh-token-ttl: 7d
     password-reset-token-ttl: 30m
     password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+    mfa:
+      issuer: Sale Project
+      encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
+      encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}
   notification:
     mail-from: ${APP_NOTIFICATION_MAIL_FROM:no-reply@sale-project.local}
