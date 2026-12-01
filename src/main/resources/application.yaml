@@ -14,6 +14,7 @@ spring:
     # Each module ships its own migrations; versions are timestamps to avoid collisions
     locations:
       - classpath:db/migration/auth
+      - classpath:db/migration/inventory
     placeholders:
       admin_email: ${APP_ADMIN_EMAIL:admin@sale-project.local}
 
