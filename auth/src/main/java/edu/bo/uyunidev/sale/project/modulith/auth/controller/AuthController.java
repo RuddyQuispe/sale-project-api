@@ -1,5 +1,7 @@
 package edu.bo.uyunidev.sale.project.modulith.auth.controller;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +16,7 @@ import edu.bo.uyunidev.sale.project.modulith.auth.dto.AuthTokens;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.ForgotPasswordRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.LoginRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.ResetPasswordRequest;
+import edu.bo.uyunidev.sale.project.modulith.auth.dto.ResetPasswordResponse;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.TokenResponse;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.VerifyResetTokenRequest;
 import edu.bo.uyunidev.sale.project.modulith.auth.dto.VerifyResetTokenResponse;
@@ -61,9 +64,14 @@ class AuthController {
     }
 
     @PostMapping("/reset-password")
-    ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        this.passwordRecoveryService.resetPassword(request.token(), request.newPassword(), request.totpCode());
-        return ResponseEntity.noContent().build();
+    ResponseEntity<ResetPasswordResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        List<String> recoveryCodes = this.passwordRecoveryService.resetPassword(
+                request.token(), request.newPassword(), request.totpCode(), request.recoveryCode());
+        if (recoveryCodes.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        // Shown once and usable instead of the authenticator code: no cache may keep them
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new ResetPasswordResponse(recoveryCodes));
     }
 
     /**

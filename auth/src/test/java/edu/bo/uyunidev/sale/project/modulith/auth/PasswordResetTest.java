@@ -70,6 +70,7 @@ class PasswordResetTest {
     @BeforeEach
     void createUserWithResetLink() {
         jdbc.update("DELETE FROM refresh_tokens");
+        jdbc.update("DELETE FROM recovery_codes");
         jdbc.update("DELETE FROM users WHERE username <> 'admin'");
         UserEntity user = new UserEntity();
         user.setUsername("seller");
@@ -128,14 +129,23 @@ class PasswordResetTest {
     }
 
     @Test
-    void validCodeSetsThePasswordConfirmsTheAuthenticatorAndEndsEverySession() throws Exception {
+    void validCodeSetsThePasswordConfirmsTheAuthenticatorReturnsTenRecoveryCodesOnceAndEndsEverySession() throws Exception {
         mvc.perform(verifyResetToken(TOKEN)).andExpect(status().isOk());
         jdbc.update("""
                 INSERT INTO refresh_tokens (user_id, token_hash, expires_at, created_at)
                 VALUES (?, ?, now() + interval '7 days', now())""", sellerId, sha256("open-session"));
 
-        mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, this.currentCode())).andExpect(status().isNoContent());
+        String body = mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, this.currentCode()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.recoveryCodes.length()").value(10))
+                .andReturn().getResponse().getContentAsString();
 
+        java.util.List<String> codes = com.jayway.jsonpath.JsonPath.read(body, "$.recoveryCodes");
+        assertThat(codes).doesNotHaveDuplicates().allMatch(code -> code.matches("[0-9a-f]{5}(-[0-9a-f]{5}){3}"));
+        // Only hashes are stored, so a leaked database exposes no usable code
+        assertThat(jdbc.queryForList("SELECT code_hash FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", String.class, sellerId))
+                .containsExactlyInAnyOrderElementsOf(codes.stream().map(code -> sha256(code.replace("-", ""))).toList());
         UserEntity user = seller();
         assertThat(passwordEncoder.matches(NEW_PASSWORD, user.getPasswordHash())).isTrue();
         assertThat(user.getResetTokenHash()).isNull();
@@ -175,7 +185,7 @@ class PasswordResetTest {
                 .isCloseTo(LocalDateTime.now().plusMinutes(15), org.assertj.core.api.Assertions.within(1, java.time.temporal.ChronoUnit.MINUTES));
 
         jdbc.update("UPDATE users SET mfa_locked_until = now() - interval '1 second' WHERE id = ?", sellerId);
-        mvc.perform(resetPassword(thirdLink, NEW_PASSWORD, this.currentCode())).andExpect(status().isNoContent());
+        mvc.perform(resetPassword(thirdLink, NEW_PASSWORD, this.currentCode())).andExpect(status().isOk());
     }
 
     @Test
@@ -191,7 +201,7 @@ class PasswordResetTest {
     @Test
     void linkWorksOnlyOnce() throws Exception {
         mvc.perform(verifyResetToken(TOKEN)).andExpect(status().isOk());
-        mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, this.currentCode())).andExpect(status().isNoContent());
+        mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, this.currentCode())).andExpect(status().isOk());
 
         mvc.perform(resetPassword(TOKEN, "yet-another-passphrase", this.currentCode())).andExpect(invalidResetToken());
     }
@@ -228,10 +238,61 @@ class PasswordResetTest {
             start.countDown();
             int succeeded = 0;
             for (Future<Integer> response : responses) {
-                succeeded += response.get() == 204 ? 1 : 0;
+                succeeded += response.get() == 200 ? 1 : 0;
             }
             assertThat(succeeded).isEqualTo(1);
         }
+    }
+
+    @Test
+    void recoveryCodeReplacesTheAuthenticatorCodeOnceAndIssuesNoNewCodes() throws Exception {
+        mvc.perform(verifyResetToken(TOKEN)).andExpect(status().isOk());
+        String body = mvc.perform(resetPassword(TOKEN, NEW_PASSWORD, this.currentCode()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String recoveryCode = com.jayway.jsonpath.JsonPath.read(body, "$.recoveryCodes[0]");
+
+        String secondLink = this.requestNewLink();
+        // Typed in upper case and without dashes, as read from a printout
+        mvc.perform(resetPasswordWithRecoveryCode(secondLink, "yet-another-passphrase", recoveryCode.replace("-", "").toUpperCase()))
+                .andExpect(status().isNoContent());
+        assertThat(passwordEncoder.matches("yet-another-passphrase", seller().getPasswordHash())).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", Integer.class, sellerId)).isEqualTo(9);
+
+        String thirdLink = this.requestNewLink();
+        mvc.perform(resetPasswordWithRecoveryCode(thirdLink, NEW_PASSWORD, recoveryCode))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_MFA_CODE"));
+        assertThat(seller().getResetFailedAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    void recoveryCodeOfAnotherUserIsRejected() throws Exception {
+        UserEntity other = new UserEntity();
+        other.setUsername("buyer");
+        other.setEmail("buyer@example.com");
+        other.setCreatedAt(LocalDateTime.now());
+        Long otherId = users.save(other).getId();
+        jdbc.update("INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, now())",
+                otherId, sha256("0123a4567b89abcdef01"));
+
+        mvc.perform(resetPasswordWithRecoveryCode(TOKEN, NEW_PASSWORD, "0123a-4567b-89abc-def01"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_MFA_CODE"));
+        assertThat(jdbc.queryForObject("SELECT used_at FROM recovery_codes WHERE user_id = ?", LocalDateTime.class, otherId)).isNull();
+    }
+
+    @Test
+    void exactlyOneOfAuthenticatorCodeOrRecoveryCodeIsRequired() throws Exception {
+        String both = "{\"token\":\"%s\",\"newPassword\":\"%s\",\"totpCode\":\"123456\",\"recoveryCode\":\"%s\"}"
+                .formatted(TOKEN, NEW_PASSWORD, "0123a-4567b-89abc-def01");
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(both))
+                .andExpect(status().isBadRequest());
+        String neither = "{\"token\":\"%s\",\"newPassword\":\"%s\"}".formatted(TOKEN, NEW_PASSWORD);
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(neither))
+                .andExpect(status().isBadRequest());
+        mvc.perform(resetPasswordWithRecoveryCode(TOKEN, NEW_PASSWORD, "not-a-recovery-code")).andExpect(status().isBadRequest());
+
+        assertThat(seller().getResetTokenHash()).isEqualTo(sha256(TOKEN));
     }
 
     @Test
@@ -289,6 +350,12 @@ class PasswordResetTest {
         return post("/api/auth/reset-password")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"%s\",\"newPassword\":\"%s\",\"totpCode\":\"%s\"}".formatted(token, newPassword, totpCode));
+    }
+
+    private static MockHttpServletRequestBuilder resetPasswordWithRecoveryCode(String token, String newPassword, String recoveryCode) {
+        return post("/api/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"%s\",\"newPassword\":\"%s\",\"recoveryCode\":\"%s\"}".formatted(token, newPassword, recoveryCode));
     }
 
     private static String sha256(String value) {
