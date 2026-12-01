@@ -1,0 +1,194 @@
+package edu.bo.uyunidev.sale.project.modulith.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
+import edu.bo.uyunidev.sale.project.modulith.auth.repository.UserRepository;
+
+// Request authorization is not configured yet, so Boot's default security filter is bypassed here.
+@SpringBootTest
+@AutoConfigureMockMvc(addFilters = false)
+@Import(PostgresTestcontainer.class)
+class LoginAndRefreshTest {
+
+    private static final String PASSWORD = "correct-horse-battery";
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void createUser() {
+        jdbc.update("DELETE FROM refresh_tokens");
+        jdbc.update("DELETE FROM users WHERE username <> 'admin'");
+        UserEntity user = new UserEntity();
+        user.setUsername("seller");
+        user.setEmail("seller@example.com");
+        user.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        user.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        users.save(user);
+    }
+
+    @Test
+    void loginReturnsRfc6749TokenResponseAndRefreshCookie() throws Exception {
+        mvc.perform(login("seller", PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.access_token").isNotEmpty())
+                .andExpect(jsonPath("$.token_type").value("Bearer"))
+                .andExpect(jsonPath("$.expires_in").value(900))
+                .andExpect(jsonPath("$.user.username").value("seller"))
+                .andExpect(jsonPath("$.user.email").value("seller@example.com"))
+                .andExpect(jsonPath("$.user.password_hash").doesNotExist())
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.refresh_token").doesNotExist())
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.startsWith("refresh_token="),
+                        org.hamcrest.Matchers.containsString("Path=/api/auth"),
+                        org.hamcrest.Matchers.containsString("Max-Age=604800"),
+                        org.hamcrest.Matchers.containsString("Secure"),
+                        org.hamcrest.Matchers.containsString("HttpOnly"),
+                        org.hamcrest.Matchers.containsString("SameSite=Strict"))));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void refreshTokenIsStoredHashed() throws Exception {
+        String refreshToken = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+
+        String stored = jdbc.queryForObject("SELECT token_hash FROM refresh_tokens", String.class);
+        assertThat(stored).isNotEqualTo(refreshToken).hasSize(64);
+    }
+
+    @Test
+    void loginWithWrongPasswordIsUnauthorizedProblem() throws Exception {
+        mvc.perform(login("seller", "wrong-password"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.detail").value("Invalid username or password"))
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
+    void loginWithUnknownUserGetsSameAnswerAsWrongPassword() throws Exception {
+        mvc.perform(login("nobody", PASSWORD))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid username or password"));
+    }
+
+    @Test
+    void userWithoutPasswordCannotLogin() throws Exception {
+        // The seeded admin has no password until it completes the reset flow
+        mvc.perform(login("admin", ""))
+                .andExpect(status().isBadRequest());
+        mvc.perform(login("admin", "anything"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void disabledUserCannotLogin() throws Exception {
+        jdbc.update("UPDATE users SET enabled = false WHERE username = 'seller'");
+
+        mvc.perform(login("seller", PASSWORD))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginRequiresUsernameAndPassword() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void refreshRotatesTheRefreshToken() throws Exception {
+        String first = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+
+        MvcResult refreshed = mvc.perform(refresh(first))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.access_token").isNotEmpty())
+                .andExpect(jsonPath("$.token_type").value("Bearer"))
+                .andExpect(jsonPath("$.user.username").value("seller"))
+                .andReturn();
+
+        String second = refreshCookie(refreshed);
+        assertThat(second).isNotEqualTo(first);
+        mvc.perform(refresh(second)).andExpect(status().isOk());
+    }
+
+    @Test
+    void reusingARotatedRefreshTokenRevokesAllSessionsOfTheUser() throws Exception {
+        String first = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+        String second = refreshCookie(mvc.perform(refresh(first)).andReturn());
+
+        mvc.perform(refresh(first))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Invalid or expired refresh token"))
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_REFRESH_TOKEN"));
+        mvc.perform(refresh(second)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void expiredRefreshTokenIsRejected() throws Exception {
+        String token = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+        jdbc.update("UPDATE refresh_tokens SET expires_at = TIMESTAMP '2000-01-01 00:00:00'");
+
+        mvc.perform(refresh(token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshWithoutCookieIsRejected() throws Exception {
+        mvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
+        mvc.perform(refresh("not-a-real-token")).andExpect(status().isUnauthorized());
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder login(
+            String username, String password) {
+        return post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"username": "%s", "password": "%s"}""".formatted(username, password));
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder refresh(String token) {
+        return post("/api/auth/refresh").cookie(new Cookie("refresh_token", token));
+    }
+
+    private static String refreshCookie(MvcResult result) {
+        Cookie cookie = result.getResponse().getCookie("refresh_token");
+        assertThat(cookie).as("refresh_token cookie").isNotNull();
+        return cookie.getValue();
+    }
+}

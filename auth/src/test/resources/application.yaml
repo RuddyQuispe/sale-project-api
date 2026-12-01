@@ -1,0 +1,23 @@
+spring:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations:
+      - classpath:db/migration/auth
+    placeholders:
+      admin_email: admin@test.local
+  mvc:
+    problemdetails:
+      enabled: true
+
+app:
+  security:
+    jwt:
+      issuer: sale-project-api
+      audience: sale-project-web
+      secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      access-token-ttl: 15m
+  auth:
+    refresh-token-ttl: 7d

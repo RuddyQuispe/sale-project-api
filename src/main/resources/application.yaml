@@ -1,3 +1,39 @@
 spring:
   application:
     name: sale-project-modulith
+
+  # Datasource: provided by compose.yaml in development (spring-boot-docker-compose)
+  # and by SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD in other environments.
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema is owned by Flyway; Hibernate only checks that entities match it
+      ddl-auto: validate
+
+  flyway:
+    # Each module ships its own migrations; versions are timestamps to avoid collisions
+    locations:
+      - classpath:db/migration/auth
+    placeholders:
+      admin_email: ${APP_ADMIN_EMAIL:admin@sale-project.local}
+
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+
+  mvc:
+    # Errors rendered as application/problem+json (RFC 9457)
+    problemdetails:
+      enabled: true
+
+app:
+  security:
+    jwt:
+      issuer: sale-project-api
+      audience: sale-project-web
+      # Development-only key. Every other environment MUST override it with APP_SECURITY_JWT_SECRET
+      # (generate one with: head -c 32 /dev/urandom | base64)
+      secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+      access-token-ttl: 15m
+  auth:
+    refresh-token-ttl: 7d
