@@ -17,6 +17,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<UserEntity> findLockedByEmail(String email);
 
+    /** Locks the row so two simultaneous resets with one link run one after another. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<UserEntity> findLockedByResetTokenHash(String resetTokenHash);
+
     /** Locks the row so two simultaneous requests cannot both consume the same authenticator code. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<UserEntity> findLockedById(Long id);
