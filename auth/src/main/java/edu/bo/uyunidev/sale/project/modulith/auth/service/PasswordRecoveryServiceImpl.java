@@ -5,6 +5,8 @@ import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import edu.bo.uyunidev.sale.project.modulith.auth.config.AuthProperties;
 import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
@@ -24,7 +26,7 @@ class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
     @Override
     @Transactional
     public void requestPasswordReset(String email) {
-        UserEntity user = this.users.findByEmail(email.toLowerCase(Locale.ROOT))
+        UserEntity user = this.users.findLockedByEmail(email.toLowerCase(Locale.ROOT))
                 .filter(UserEntity::isEnabled)
                 .orElse(null);
         if (user == null) {
@@ -42,6 +44,12 @@ class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
 
                 The link expires in %d minutes and works only once. If you did not ask for it, ignore this email.
                 """.formatted(this.properties.passwordResetUrl(), token, this.properties.passwordResetTokenTtl().toMinutes());
-        this.notificationService.sendEmail(user.getEmail(), "Reset your password", body);
+        // Sent only after commit: a link whose hash failed to be stored must never reach the inbox
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                PasswordRecoveryServiceImpl.this.notificationService.sendEmail(user.getEmail(), "Reset your password", body);
+            }
+        });
     }
 }

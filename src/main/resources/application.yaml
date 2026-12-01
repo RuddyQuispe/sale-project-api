@@ -20,6 +20,11 @@ spring:
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
+    # JavaMail waits forever by default; a stalled SMTP server would pin the async sender threads
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
   mvc:
     # Errors rendered as application/problem+json (RFC 9457)
@@ -31,17 +36,18 @@ app:
     jwt:
       issuer: sale-project-api
       audience: sale-project-web
-      # Development-only key. Every other environment MUST override it with APP_SECURITY_JWT_SECRET
-      # (generate one with: head -c 32 /dev/urandom | base64)
-      secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+      # secret: not declared on purpose, so startup fails when APP_SECURITY_JWT_SECRET is missing
+      # (generate one with: head -c 32 /dev/urandom | base64). Local values: application-dev.yaml
       access-token-ttl: 15m
   auth:
     refresh-token-ttl: 7d
     password-reset-token-ttl: 30m
-    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+    # password-reset-url: not declared on purpose, so startup fails when APP_AUTH_PASSWORD_RESET_URL is missing
+    # instead of emailing links to a development address
     mfa:
       issuer: Sale Project
-      encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
-      encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}
+      # encryption-password / encryption-salt: not declared on purpose, so startup fails when
+      # APP_AUTH_MFA_ENCRYPTION_PASSWORD / APP_AUTH_MFA_ENCRYPTION_SALT are missing.
+      # Changing them later makes every stored TOTP secret undecryptable
   notification:
     mail-from: ${APP_NOTIFICATION_MAIL_FROM:no-reply@sale-project.local}

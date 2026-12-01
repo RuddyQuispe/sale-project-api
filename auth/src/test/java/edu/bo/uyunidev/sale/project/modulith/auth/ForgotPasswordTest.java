@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -23,7 +28,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +68,8 @@ class ForgotPasswordTest {
     private UserRepository users;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private DataSource dataSource;
     @MockitoBean
     private NotificationService notificationService;
 
@@ -89,6 +99,29 @@ class ForgotPasswordTest {
     }
 
     @Test
+    void emailIsSentOnlyAfterTheLinkIsCommitted() throws Exception {
+        AtomicReference<String> committedHashWhenSent = new AtomicReference<>();
+        doAnswer(invocation -> {
+            // A separate connection sees only committed data
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement query = connection.prepareStatement("SELECT reset_token_hash FROM users WHERE id = ?")) {
+                query.setLong(1, sellerId);
+                try (ResultSet row = query.executeQuery()) {
+                    row.next();
+                    committedHashWhenSent.set(row.getString(1));
+                }
+            }
+            return null;
+        }).when(notificationService).sendEmail(anyString(), anyString(), anyString());
+
+        mvc.perform(forgotPassword("seller@example.com")).andExpect(status().isAccepted());
+
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).sendEmail(anyString(), anyString(), body.capture());
+        assertThat(committedHashWhenSent.get()).isEqualTo(sha256(tokenFromLink(body.getValue())));
+    }
+
+    @Test
     void emailIsMatchedIgnoringCase() throws Exception {
         mvc.perform(forgotPassword("Seller@Example.COM")).andExpect(status().isAccepted());
 
@@ -108,7 +141,7 @@ class ForgotPasswordTest {
     }
 
     @Test
-    void simultaneousRequestsLeaveOnlyTheLastEmailedLinkValid() throws Exception {
+    void simultaneousRequestsLeaveExactlyOneEmailedLinkValid() throws Exception {
         int requests = 8;
         CountDownLatch start = new CountDownLatch(1);
         Callable<Integer> request = () -> {
@@ -126,8 +159,9 @@ class ForgotPasswordTest {
 
         ArgumentCaptor<String> bodies = ArgumentCaptor.forClass(String.class);
         verify(notificationService, times(requests)).sendEmail(anyString(), anyString(), bodies.capture());
-        String lastEmailedToken = tokenFromLink(bodies.getAllValues().getLast());
-        assertThat(storedResetHash(sellerId)).isEqualTo(sha256(lastEmailedToken));
+        // Emails leave after each commit, so their order is not guaranteed; exactly one emailed link stays valid
+        var emailedHashes = bodies.getAllValues().stream().map(body -> sha256(tokenFromLink(body))).toList();
+        assertThat(emailedHashes).containsOnlyOnce(storedResetHash(sellerId));
     }
 
     @Test
@@ -178,8 +212,12 @@ class ForgotPasswordTest {
         return body.substring(body.indexOf(prefix) + prefix.length()).split("\\s")[0];
     }
 
-    private static String sha256(String value) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-        return HexFormat.of().formatHex(digest);
+    private static String sha256(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is always available in the JDK", e);
+        }
     }
 }

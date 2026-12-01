@@ -27,6 +27,11 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
 }
 
+// Local runs use application-dev.yaml; the packaged jar has no profile and needs real secrets
+tasks.bootRun {
+    systemProperty("spring.profiles.active", System.getenv("SPRING_PROFILES_ACTIVE") ?: "dev")
+}
+
 tasks.bootJar {
     archiveFileName = "sale-project-api.jar"
 }
