@@ -14,8 +14,8 @@ Rules: no commit without user confirmation + Gentle AI review first; standard Sp
 - S9 Errors: RFC 9457 + `code` (`AuthErrorCode`), e.g. `AUTH_INVALID_RESET_TOKEN`, `AUTH_INVALID_MFA_CODE`.
 
 ## Tasks
-- [x] T1 S3 notification module (`NotificationService`, Spring Mail, `@Async`) + test — inline
-- [ ] T2 S4,S9 password reset tokens table + `forgot-password` endpoint + tests — inline (Risk: item 2)
+- [x] T1 S3 notification module (`NotificationService`, Spring Mail, `@Async`) + test — inline — commit 5c882ff
+- [x] T2 S4,S9 password reset tokens table + `forgot-password` endpoint + tests — inline (Risk: item 2)
 - [ ] T3 S2,S7 `MfaMethod` strategy + `TotpMfaMethod` (RFC 6238 test vectors) + encrypted secret storage — inline (Risk: item 2)
 - [ ] T4 S5,S6,S9 `verify-reset-token` + `reset-password` with TOTP enrollment/verification + session revocation + tests — inline (Risk: item 2)
 - [ ] T5 S8 recovery codes + tests — inline (Risk: item 2)
@@ -26,3 +26,5 @@ Rules: no commit without user confirmation + Gentle AI review first; standard Sp
 - L3 "si procede" → plan created.
 - L4 "bien, los path deberian tener uniformidad con los demas, es decir que no cambie bruscamente" → one kebab-case action per path under /api/auth: forgot-password, verify-reset-token, reset-password.
 - L5 T1 evidence: RED = compile errors (missing NotificationProperties/EmailNotificationService); GREEN = `:notification:test` 2/2.
+- L6 T2 evidence: RED = `ForgotPasswordTest` 6/6 failing (no table/endpoint); GREEN = `./gradlew test` all green (ForgotPassword 6, LoginAndRefresh 11, notification 2, contextLoads 1). Decisions: previous unused links are deleted (only the latest link is valid); emails matched lowercase; link TTL `app.auth.password-reset-token-ttl` 30m, URL `app.auth.password-reset-url`; `AUTH_INVALID_RESET_TOKEN` deferred to T4 where it is first thrown; no `purpose` column (invite flow not requested).
+- L7 T2 review (lineage review-a33665c78ea78444): approved with advisory findings, acknowledged. User: "si" to fix 1-3 before commit. Fixed: simultaneous requests left several valid links (RED: 8 parallel requests → 7 rows; GREEN: 1 row via PESSIMISTIC_WRITE on `findByEmail`); `AuthProperties` validated at startup; test readability. False positives: rollback on mail failure (sendEmail is @Async and swallows MailException), user cleanup (refresh_tokens cascade). Deferred: rate limiting / timing (with security config), token in query string (React `Referrer-Policy: no-referrer`), stored-email normalization (user creation), logging, purge of old tokens.

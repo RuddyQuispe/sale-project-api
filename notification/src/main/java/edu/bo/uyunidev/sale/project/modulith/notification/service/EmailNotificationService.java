@@ -23,13 +23,13 @@ public class EmailNotificationService implements NotificationService {
     @Override
     public void sendEmail(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(properties.mailFrom());
+        message.setFrom(this.properties.mailFrom());
         message.setTo(to);
         message.setSubject(subject);
         message.setText(body);
 
         try {
-            mailSender.send(message);
+            this.mailSender.send(message);
         } catch (MailException e) {
             log.error("Could not send email '{}'", subject, e);
         }

@@ -8,6 +8,8 @@ val mapstructVersion = "1.6.3"
 dependencies {
     // Issues JWTs using the JwtTokenService exposed by security
     implementation(project(":security"))
+    // Sends the password reset link by email
+    implementation(project(":notification"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-validation")
