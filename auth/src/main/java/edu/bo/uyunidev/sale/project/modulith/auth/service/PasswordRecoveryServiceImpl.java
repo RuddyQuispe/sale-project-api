@@ -2,6 +2,7 @@ package edu.bo.uyunidev.sale.project.modulith.auth.service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -85,13 +86,16 @@ class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
 
     @Override
     @Transactional(noRollbackFor = InvalidMfaCodeException.class)
-    public void resetPassword(String token, String newPassword, String totpCode) {
+    public List<String> resetPassword(String token, String newPassword, String totpCode, String recoveryCode) {
         UserEntity user = this.userWithValidResetLink(token);
         LocalDateTime now = LocalDateTime.now();
         if (user.getMfaLockedUntil() != null && now.isBefore(user.getMfaLockedUntil())) {
             throw new MfaLockedException();
         }
-        if (!this.authenticatorApp.verify(user.getId(), totpCode)) {
+        boolean secondFactorValid = totpCode != null
+                ? this.authenticatorApp.verify(user.getId(), totpCode)
+                : this.authenticatorApp.useRecoveryCode(user.getId(), recoveryCode);
+        if (!secondFactorValid) {
             // noRollbackFor keeps this count, and a new link does not reset it, so guesses add up per account
             user.setResetFailedAttempts(user.getResetFailedAttempts() + 1);
             if (user.getResetFailedAttempts() >= MAX_MFA_ATTEMPTS) {
@@ -107,11 +111,10 @@ class PasswordRecoveryServiceImpl implements PasswordRecoveryService {
         user.setResetTokenExpiresAt(null);
         user.setResetFailedAttempts(0);
         user.setMfaLockedUntil(null);
-        if (user.getTotpConfirmedAt() == null) {
-            user.setTotpConfirmedAt(now);
-        }
         // Whoever knew the old password may hold a session: a reset ends all of them
         this.refreshTokens.revokeAllActiveOf(user.getId(), now);
+        // The first reset confirms the scanned authenticator, and only then are recovery codes issued
+        return user.getTotpConfirmedAt() == null ? this.authenticatorApp.confirm(user.getId()) : List.of();
     }
 
     /** Row-locked, so two simultaneous requests with one link run one after another. */
