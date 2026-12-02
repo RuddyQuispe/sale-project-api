@@ -24,8 +24,6 @@ repositories {
 the<DependencyManagementExtension>().apply {
     imports {
         mavenBom(SpringBootPlugin.BOM_COORDINATES)
-        // Version in gradle.properties; Spring Modulith 2.2 is the line that pairs with Spring Boot 4.2
-        mavenBom("org.springframework.modulith:spring-modulith-bom:${property("springModulithVersion")}")
     }
 }
 
