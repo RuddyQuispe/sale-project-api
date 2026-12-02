@@ -15,6 +15,7 @@ spring:
     locations:
       - classpath:db/migration/auth
       - classpath:db/migration/inventory
+      - classpath:db/migration/order
     placeholders:
       admin_email: ${APP_ADMIN_EMAIL:admin@sale-project.local}
 
