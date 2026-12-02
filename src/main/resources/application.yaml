@@ -42,6 +42,14 @@ management:
         # The OpenTelemetry starter also pushes metrics over OTLP; only traces are collected for now
         enabled: false
 
+# SQL spans (datasource-micrometer)
+jdbc:
+  # Only one span per query; connection and result-set spans add noise
+  includes: query
+  datasource-proxy:
+    # Bound values (password hashes, token hashes) must never reach the traces
+    include-parameter-values: false
+
 app:
   security:
     jwt:
