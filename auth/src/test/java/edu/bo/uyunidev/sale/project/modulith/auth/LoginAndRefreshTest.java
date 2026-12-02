@@ -27,9 +27,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
 import edu.bo.uyunidev.sale.project.modulith.auth.repository.UserRepository;
 
-// Request authorization is not configured yet, so Boot's default security filter is bypassed here.
 @SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
+@AutoConfigureMockMvc
 @Import(PostgresTestcontainer.class)
 class LoginAndRefreshTest {
 

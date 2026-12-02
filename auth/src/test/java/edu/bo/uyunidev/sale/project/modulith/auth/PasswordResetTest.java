@@ -41,9 +41,8 @@ import edu.bo.uyunidev.sale.project.modulith.auth.repository.UserRepository;
 import edu.bo.uyunidev.sale.project.modulith.notification.spec.NotificationService;
 import edu.bo.uyunidev.sale.project.modulith.security.TotpService;
 
-// Request authorization is not configured yet, so Boot's default security filter is bypassed here.
 @SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
+@AutoConfigureMockMvc
 @Import(PostgresTestcontainer.class)
 class PasswordResetTest {
 
