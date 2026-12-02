@@ -107,10 +107,14 @@ class RateLimitTest {
         this.mvc.perform(forgot).andExpect(status().isTooManyRequests());
     }
 
-    /** Only the public auth endpoints have something to guess; logout and protected endpoints are not limited. */
+    /**
+     * Only endpoints with something to guess are limited. A refresh token is 256 random bits, and limiting refresh
+     * would log out users that share one address (office NAT, proxy).
+     */
     @Test
-    void logoutAndProtectedEndpointsAreNotLimited() throws Exception {
+    void refreshLogoutAndProtectedEndpointsAreNotLimited() throws Exception {
         for (int attempt = 0; attempt < 5; attempt++) {
+            this.mvc.perform(post("/api/auth/refresh").with(from("10.0.0.6"))).andExpect(status().isUnauthorized());
             this.mvc.perform(post("/api/auth/logout").with(from("10.0.0.6"))).andExpect(status().isNoContent());
             this.mvc.perform(get("/api/probe").with(from("10.0.0.6"))).andExpect(status().isUnauthorized());
         }

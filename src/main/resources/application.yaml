@@ -44,7 +44,7 @@ app:
     cors:
       # Required, with no default: a missing value stops startup instead of allowing a development origin
       allowed-origins: ${APP_SECURITY_CORS_ALLOWED_ORIGINS}
-    # Attempts per client address on each public auth endpoint (login, refresh, password recovery)
+    # Attempts per client address on login and on each password recovery endpoint
     rate-limit:
       requests: 10
       window: 1m

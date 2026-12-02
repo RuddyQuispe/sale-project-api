@@ -34,6 +34,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import jakarta.servlet.http.Cookie;
+
 import com.jayway.jsonpath.JsonPath;
 
 import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
@@ -150,6 +152,22 @@ class ApiSecurityTest {
     void jwtThatIsNotAnAccessTokenIsRejected() throws Exception {
         this.expectRejected(this.bearer(this.secret, "JWT", claims -> {
         }));
+    }
+
+    /** SPA interceptors attach the Bearer header to every call; an expired one must not block logging out. */
+    @Test
+    void logoutWorksWithAnExpiredAccessTokenInTheHeader() throws Exception {
+        Cookie refreshCookie = this.mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"seller\",\"password\":\"%s\"}".formatted(PASSWORD)))
+                .andReturn().getResponse().getCookie("refresh_token");
+        Instant past = Instant.now().minus(1, ChronoUnit.HOURS);
+        String expired = this.bearer(this.secret, "at+jwt", claims -> claims.issuedAt(past.minusSeconds(900)).expiresAt(past));
+
+        this.mvc.perform(post("/api/auth/logout").cookie(refreshCookie).header(HttpHeaders.AUTHORIZATION, expired))
+                .andExpect(status().isNoContent());
+
+        this.mvc.perform(post("/api/auth/refresh").cookie(refreshCookie)).andExpect(status().isUnauthorized());
     }
 
     private void expectRejected(String authorization) throws Exception {

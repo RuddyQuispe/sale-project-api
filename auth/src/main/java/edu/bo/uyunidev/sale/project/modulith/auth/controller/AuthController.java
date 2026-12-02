@@ -47,9 +47,6 @@ class AuthController {
         return this.tokenResponse(this.authService.refresh(refreshToken));
     }
 
-    /**
-     * Always 202, whether or not the email is registered, so accounts cannot be enumerated.
-     */
     /** Public: the access token may already be expired; the SameSite=Strict cookie keeps other sites from logging the user out. */
     @PostMapping("/logout")
     ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
@@ -60,6 +57,9 @@ class AuthController {
                 .build();
     }
 
+    /**
+     * Always 202, whether or not the email is registered, so accounts cannot be enumerated.
+     */
     @PostMapping("/forgot-password")
     ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         this.passwordRecoveryService.requestPasswordReset(request.email());

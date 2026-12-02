@@ -9,6 +9,8 @@ dependencies {
     // Compile-time only (HttpSecurity, SecurityFilterChain); runtime servlet stack comes from the business modules
     compileOnly("org.springframework:spring-webmvc")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
+    // Bounded, self-expiring map for the rate-limit counters (version managed by Spring Boot)
+    implementation("com.github.ben-manes.caffeine:caffeine")
 
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 }
