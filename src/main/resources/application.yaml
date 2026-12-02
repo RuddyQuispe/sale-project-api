@@ -1,9 +1,11 @@
 spring:
   application:
     name: sale-project-modulith
+  profiles:
+    default: ${SPRING_PROFILES_DEFAULT:dev}
 
-  # Datasource: provided by compose.yaml in development (spring-boot-docker-compose)
-  # and by SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD in other environments.
+  # Datasource: application-dev.yaml (database of compose.yaml) and application-prod.yaml
+  # (SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD).
   jpa:
     open-in-view: false
     hibernate:

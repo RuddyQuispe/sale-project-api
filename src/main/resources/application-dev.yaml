@@ -7,6 +7,11 @@
 spring:
   config:
     import: optional:file:.env[.properties]
+  # Database of compose.yaml, started by hand with `docker compose up -d`
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/sale_project}
+    username: ${SPRING_DATASOURCE_USERNAME:sale_project}
+    password: ${SPRING_DATASOURCE_PASSWORD:sale_project}
 
 app:
   security:

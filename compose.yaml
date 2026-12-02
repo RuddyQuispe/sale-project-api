@@ -1,7 +1,7 @@
-# Local development services. Started automatically by `./gradlew bootRun` (spring-boot-docker-compose).
+# Local development services. Start them with `docker compose up -d` before `./gradlew bootRun`.
 services:
   postgres:
-    image: postgres:18
+    image: postgres:latest
     environment:
       POSTGRES_DB: sale_project
       POSTGRES_USER: sale_project

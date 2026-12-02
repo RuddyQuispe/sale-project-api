@@ -1,5 +1,12 @@
 # Production profile (SPRING_PROFILES_ACTIVE=prod): only what differs from application.yaml.
 # application.yaml stays strict on its own, so a missing secret still stops startup with or without this profile.
+spring:
+  # Required, with no default: startup fails when the database is not configured
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+
 server:
   # The API runs behind a reverse proxy: take the client address and scheme from X-Forwarded-*,
   # so the rate limit counts per real client instead of per proxy. Tomcat trusts these headers only
