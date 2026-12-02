@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.micrometer.observation.annotation.Observed;
+
 import edu.bo.uyunidev.sale.project.modulith.inventory.entity.ProductEntity;
 import edu.bo.uyunidev.sale.project.modulith.inventory.event.ReducedItem;
 import edu.bo.uyunidev.sale.project.modulith.inventory.event.StockItem;
@@ -31,6 +33,7 @@ class ReduceStockListener {
 
     /** MANDATORY: runs only inside the publisher's transaction, so a rejection also rolls back the publisher's work. */
     @EventListener
+    @Observed(name = "module.event", contextualName = "inventory: ReduceStock")
     @Transactional(propagation = Propagation.MANDATORY)
     public void on(ReduceStock request) {
         // Rows locked in id order: two requests sharing products wait for each other instead of deadlocking

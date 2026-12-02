@@ -5,6 +5,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.micrometer.observation.annotation.Observed;
+
 import edu.bo.uyunidev.sale.project.modulith.order.entity.OrderDetailEntity;
 import edu.bo.uyunidev.sale.project.modulith.order.entity.OrderEntity;
 import edu.bo.uyunidev.sale.project.modulith.order.exception.OrderNotFoundException;
@@ -21,6 +23,7 @@ class StockReducedListener {
 
     /** MANDATORY: runs inside the transaction of OrderService.create, where the order was just saved. */
     @EventListener
+    @Observed(name = "module.event", contextualName = "order: StockReduced")
     @Transactional(propagation = Propagation.MANDATORY)
     public void on(StockReduced reduced) {
         OrderEntity order = this.orders.findById(reduced.reference()).orElseThrow(OrderNotFoundException::new);

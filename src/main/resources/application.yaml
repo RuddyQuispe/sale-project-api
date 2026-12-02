@@ -36,6 +36,11 @@ spring:
       enabled: true
 
 management:
+  observations:
+    annotations:
+      # @Observed on the event listeners: Spring Modulith only traces calls that enter another module, and the
+      # stock events are owned by inventory, so their handling would otherwise stay hidden inside the order span
+      enabled: true
   otlp:
     metrics:
       export:
