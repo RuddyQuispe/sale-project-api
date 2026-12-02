@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 // Main config has no secrets on purpose; the dev profile supplies local ones
@@ -17,6 +18,9 @@ class SaleProjectModulithApplicationTests {
 
     @Autowired
     private Environment environment;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void contextLoads() {
@@ -29,5 +33,11 @@ class SaleProjectModulithApplicationTests {
         assertThat(environment.getProperty("spring.mail.properties.mail.smtp.connectiontimeout")).isEqualTo("5000");
         assertThat(environment.getProperty("spring.mail.properties.mail.smtp.timeout")).isEqualTo("5000");
         assertThat(environment.getProperty("spring.mail.properties.mail.smtp.writetimeout")).isEqualTo("5000");
+    }
+
+    /** Events are stored with the transaction that publishes them, so a crash after commit does not lose them. */
+    @Test
+    void eventPublicationTableIsCreated() {
+        assertThat(this.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM event_publication", Integer.class)).isZero();
     }
 }

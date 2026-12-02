@@ -11,6 +11,8 @@ dependencies {
     implementation(project(":order"))
 
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // Stores every event publication with the transaction that publishes it (event_publication table)
+    implementation("org.springframework.modulith:spring-modulith-starter-jpa")
     // Runs the migrations shipped by every module (see spring.flyway.locations)
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
