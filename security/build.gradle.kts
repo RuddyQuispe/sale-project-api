@@ -13,4 +13,5 @@ dependencies {
     implementation("com.github.ben-manes.caffeine:caffeine")
 
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("jakarta.servlet:jakarta.servlet-api")
 }

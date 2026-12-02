@@ -3,6 +3,7 @@ package edu.bo.uyunidev.sale.project.modulith.auth.controller;
 import java.time.Duration;
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +25,7 @@ import edu.bo.uyunidev.sale.project.modulith.auth.dto.VerifyResetTokenResponse;
 import edu.bo.uyunidev.sale.project.modulith.auth.mapper.AuthMapper;
 import edu.bo.uyunidev.sale.project.modulith.auth.spec.AuthService;
 import edu.bo.uyunidev.sale.project.modulith.auth.spec.PasswordRecoveryService;
+import edu.bo.uyunidev.sale.project.modulith.security.SessionTracing;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -38,13 +40,14 @@ class AuthController {
     private final AuthMapper mapper;
 
     @PostMapping("/login")
-    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return this.tokenResponse(this.authService.login(request.username(), request.password()));
+    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        return this.tokenResponse(this.authService.login(request.username(), request.password()), httpRequest);
     }
 
     @PostMapping("/refresh")
-    ResponseEntity<TokenResponse> refresh(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
-        return this.tokenResponse(this.authService.refresh(refreshToken));
+    ResponseEntity<TokenResponse> refresh(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+                                          HttpServletRequest httpRequest) {
+        return this.tokenResponse(this.authService.refresh(refreshToken), httpRequest);
     }
 
     /** Public: the access token may already be expired; the SameSite=Strict cookie keeps other sites from logging the user out. */
@@ -89,8 +92,10 @@ class AuthController {
      * RFC 6749 section 5.1: token responses must not be cached.
      * RFC 6265: HttpOnly keeps the refresh token away from JavaScript (XSS), SameSite=Strict blocks CSRF,
      * and the path sends it only to auth endpoints, never to the rest of the API.
+     * These requests carry no access token, so they tag their own trace with the session they open or keep.
      */
-    private ResponseEntity<TokenResponse> tokenResponse(AuthTokens tokens) {
+    private ResponseEntity<TokenResponse> tokenResponse(AuthTokens tokens, HttpServletRequest httpRequest) {
+        SessionTracing.tag(httpRequest, tokens.user().id().toString(), tokens.sessionId());
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.PRAGMA, "no-cache")

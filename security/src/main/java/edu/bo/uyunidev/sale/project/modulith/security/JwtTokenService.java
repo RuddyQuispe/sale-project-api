@@ -31,9 +31,10 @@ public class JwtTokenService {
     private final JwtProperties properties;
 
     /**
-     * @param subject the user id; it becomes the {@code sub} claim
+     * @param subject   the user id; it becomes the {@code sub} claim
+     * @param sessionId the id of the login session; it becomes the {@code sid} claim
      */
-    public AccessToken issueAccessToken(String subject) {
+    public AccessToken issueAccessToken(String subject, String sessionId) {
         // JWT dates are seconds since 1970-01-01T00:00:00Z (RFC 7519 "NumericDate"), so they are Instants
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(this.properties.accessTokenTtl());
@@ -45,7 +46,7 @@ public class JwtTokenService {
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256)
                 .type("at+jwt").build();
 
-        // ===== PART 2: PAYLOAD (claims) -> {"iss":...,"sub":...,"aud":[...],"iat":...,"exp":...,"jti":...} =====
+        // ===== PART 2: PAYLOAD (claims) -> {"iss":...,"sub":...,"aud":[...],"iat":...,"exp":...,"jti":...,"sid":...} =====
         // The three-letter names are "registered claims" defined by RFC 7519.
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 // iss (issuer): who created the token. A receiver rejects tokens from an unknown issuer.
@@ -62,6 +63,9 @@ public class JwtTokenService {
                 .expiresAt(expiresAt)
                 // jti (JWT id): unique id of this token, useful for auditing or for a deny list.
                 .id(UUID.randomUUID().toString())
+                // sid (session id, from OpenID Connect): the login this token belongs to. It stays the same across
+                // refreshes, so the traces of one session can be grouped. It identifies, it does not authenticate.
+                .claim("sid", sessionId)
                 .build();
 
         // ===== PART 3: SIGNATURE =====

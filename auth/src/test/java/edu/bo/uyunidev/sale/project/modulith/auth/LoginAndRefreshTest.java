@@ -7,8 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Base64;
 
 import jakarta.servlet.http.Cookie;
 
@@ -19,10 +21,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.filter.ServerHttpObservationFilter;
+
+import com.jayway.jsonpath.JsonPath;
 
 import edu.bo.uyunidev.sale.project.modulith.auth.entity.UserEntity;
 import edu.bo.uyunidev.sale.project.modulith.auth.repository.UserRepository;
@@ -216,6 +224,57 @@ class LoginAndRefreshTest {
         mvc.perform(refresh(phone)).andExpect(status().isOk());
     }
 
+    /** The session id travels in the sid claim: a refresh keeps it, a new login starts another session. */
+    @Test
+    void refreshKeepsTheSessionIdAndANewLoginStartsAnotherOne() throws Exception {
+        MvcResult loggedIn = mvc.perform(login("seller", PASSWORD)).andReturn();
+        String sessionId = claimOf(loggedIn, "sid");
+
+        MvcResult refreshed = mvc.perform(refresh(refreshCookie(loggedIn))).andExpect(status().isOk()).andReturn();
+        String otherSessionId = claimOf(mvc.perform(login("seller", PASSWORD)).andReturn(), "sid");
+
+        assertThat(sessionId).isNotBlank();
+        assertThat(claimOf(refreshed, "sid")).isEqualTo(sessionId);
+        assertThat(otherSessionId).isNotEqualTo(sessionId);
+        assertThat(jdbc.queryForList("SELECT DISTINCT session_id::text FROM refresh_tokens", String.class))
+                .containsExactlyInAnyOrder(sessionId, otherSessionId);
+    }
+
+    /** Login and refresh carry no access token, so they tag their own trace with the session they open or keep. */
+    @Test
+    void loginAndRefreshTagTheirTraceWithTheSessionAndUser() throws Exception {
+        ServerRequestObservationContext loginTrace = trace();
+        MvcResult loggedIn = mvc.perform(login("seller", PASSWORD)
+                        .requestAttr(ServerHttpObservationFilter.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE, loginTrace))
+                .andExpect(status().isOk())
+                .andReturn();
+        ServerRequestObservationContext refreshTrace = trace();
+        mvc.perform(refresh(refreshCookie(loggedIn))
+                        .requestAttr(ServerHttpObservationFilter.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE, refreshTrace))
+                .andExpect(status().isOk());
+
+        for (ServerRequestObservationContext trace : java.util.List.of(loginTrace, refreshTrace)) {
+            assertThat(trace.getHighCardinalityKeyValue("session.id").getValue()).isEqualTo(claimOf(loggedIn, "sid"));
+            assertThat(trace.getHighCardinalityKeyValue("user.id").getValue()).isEqualTo(claimOf(loggedIn, "sub"));
+        }
+    }
+
+    /** Requests with an access token are tagged by the security chain, after the token is validated. */
+    @Test
+    void authenticatedRequestsTagTheirTraceWithTheSessionAndUserOfTheToken() throws Exception {
+        MvcResult loggedIn = mvc.perform(login("seller", PASSWORD)).andExpect(status().isOk()).andReturn();
+        String accessToken = JsonPath.read(loggedIn.getResponse().getContentAsString(), "$.access_token");
+        ServerRequestObservationContext probeTrace = trace();
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/probe")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .requestAttr(ServerHttpObservationFilter.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE, probeTrace))
+                .andExpect(status().isOk());
+
+        assertThat(probeTrace.getHighCardinalityKeyValue("session.id").getValue()).isEqualTo(claimOf(loggedIn, "sid"));
+        assertThat(probeTrace.getHighCardinalityKeyValue("user.id").getValue()).isEqualTo(claimOf(loggedIn, "sub"));
+    }
+
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder logout(String token) {
         return post("/api/auth/logout").cookie(new Cookie("refresh_token", token));
     }
@@ -236,5 +295,16 @@ class LoginAndRefreshTest {
         Cookie cookie = result.getResponse().getCookie("refresh_token");
         assertThat(cookie).as("refresh_token cookie").isNotNull();
         return cookie.getValue();
+    }
+
+    /** Reads a claim from the payload of the access token in the response. */
+    private static String claimOf(MvcResult result, String claim) throws Exception {
+        String accessToken = JsonPath.read(result.getResponse().getContentAsString(), "$.access_token");
+        String payload = new String(Base64.getUrlDecoder().decode(accessToken.split("\\.")[1]), StandardCharsets.UTF_8);
+        return JsonPath.read(payload, "$." + claim);
+    }
+
+    private static ServerRequestObservationContext trace() {
+        return new ServerRequestObservationContext(new MockHttpServletRequest(), new MockHttpServletResponse());
     }
 }

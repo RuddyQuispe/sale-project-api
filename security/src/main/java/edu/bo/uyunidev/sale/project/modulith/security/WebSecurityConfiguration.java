@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -56,6 +57,8 @@ class WebSecurityConfiguration {
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(this.bearerTokenResolverOutsidePublicAuthPaths())
                         .jwt(Customizer.withDefaults()))
+                // Once the access token is validated, its session and user tag the trace of the request
+                .addFilterAfter(new SessionTracingFilter(), BearerTokenAuthenticationFilter.class)
                 // No server session: each request is authenticated by its own token
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // CSRF needs a credential the browser sends by itself. The access token travels in a header, and the
