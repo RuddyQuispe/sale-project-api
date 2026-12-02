@@ -173,6 +173,53 @@ class LoginAndRefreshTest {
         mvc.perform(refresh("not-a-real-token")).andExpect(status().isUnauthorized());
     }
 
+    /** Works with the cookie alone: the access token may already be expired when the user logs out. */
+    @Test
+    void logoutRevokesTheSessionAndClearsTheCookie() throws Exception {
+        String token = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+
+        mvc.perform(logout(token))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.startsWith("refresh_token=;"),
+                        org.hamcrest.Matchers.containsString("Path=/api/auth"),
+                        org.hamcrest.Matchers.containsString("Max-Age=0"),
+                        org.hamcrest.Matchers.containsString("Secure"),
+                        org.hamcrest.Matchers.containsString("HttpOnly"),
+                        org.hamcrest.Matchers.containsString("SameSite=Strict"))));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NOT NULL", Integer.class)).isEqualTo(1);
+        mvc.perform(refresh(token)).andExpect(status().isUnauthorized());
+    }
+
+    /** The client always ends logged out, whatever state its cookie was in. */
+    @Test
+    void logoutIsIdempotent() throws Exception {
+        String token = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+
+        mvc.perform(logout(token)).andExpect(status().isNoContent());
+        mvc.perform(logout(token)).andExpect(status().isNoContent());
+        mvc.perform(logout("not-a-real-token")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/logout")).andExpect(status().isNoContent())
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));
+    }
+
+    /** Only this session ends; the user's other devices keep theirs. */
+    @Test
+    void logoutKeepsOtherSessionsOfTheUser() throws Exception {
+        String laptop = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+        String phone = refreshCookie(mvc.perform(login("seller", PASSWORD)).andReturn());
+
+        mvc.perform(logout(laptop)).andExpect(status().isNoContent());
+
+        mvc.perform(refresh(phone)).andExpect(status().isOk());
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder logout(String token) {
+        return post("/api/auth/logout").cookie(new Cookie("refresh_token", token));
+    }
+
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder login(
             String username, String password) {
         return post("/api/auth/login")

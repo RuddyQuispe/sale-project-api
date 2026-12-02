@@ -1,5 +1,6 @@
 package edu.bo.uyunidev.sale.project.modulith.auth.controller;
 
+import java.time.Duration;
 import java.util.List;
 
 import jakarta.validation.Valid;
@@ -49,6 +50,16 @@ class AuthController {
     /**
      * Always 202, whether or not the email is registered, so accounts cannot be enumerated.
      */
+    /** Public: the access token may already be expired; the SameSite=Strict cookie keeps other sites from logging the user out. */
+    @PostMapping("/logout")
+    ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        this.authService.logout(refreshToken);
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, this.refreshCookie("", Duration.ZERO).toString())
+                .build();
+    }
+
     @PostMapping("/forgot-password")
     ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         this.passwordRecoveryService.requestPasswordReset(request.email());
@@ -80,17 +91,21 @@ class AuthController {
      * and the path sends it only to auth endpoints, never to the rest of the API.
      */
     private ResponseEntity<TokenResponse> tokenResponse(AuthTokens tokens) {
-        ResponseCookie refreshCookie = ResponseCookie.from(REFRESH_COOKIE, tokens.refreshToken())
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .header(HttpHeaders.SET_COOKIE, this.refreshCookie(tokens.refreshToken(), tokens.refreshTokenTtl()).toString())
+                .body(this.mapper.toTokenResponse(tokens));
+    }
+
+    /** Logout clears the cookie with the same attributes, otherwise the browser keeps the original one. */
+    private ResponseCookie refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(true)
                 .sameSite("Strict")
                 .path("/api/auth")
-                .maxAge(tokens.refreshTokenTtl())
+                .maxAge(maxAge)
                 .build();
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.PRAGMA, "no-cache")
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
-                .body(this.mapper.toTokenResponse(tokens));
     }
 }

@@ -78,6 +78,17 @@ class AuthServiceImpl implements AuthService {
         return this.issueTokens(user);
     }
 
+    @Override
+    @Transactional
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return;
+        }
+        this.refreshTokens.findByTokenHash(OpaqueTokens.hash(refreshToken))
+                .filter(token -> token.getRevokedAt() == null)
+                .ifPresent(token -> token.setRevokedAt(LocalDateTime.now()));
+    }
+
     private AuthTokens issueTokens(UserEntity user) {
         AccessToken accessToken = this.jwtTokenService.issueAccessToken(user.getId().toString());
         String refreshToken = OpaqueTokens.generate();
