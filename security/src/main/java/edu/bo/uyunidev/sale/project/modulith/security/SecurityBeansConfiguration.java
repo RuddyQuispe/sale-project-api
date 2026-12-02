@@ -10,7 +10,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  * Access-token issuing shared with other modules. Request authorization lives in {@link WebSecurityConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class, RateLimitProperties.class})
 class SecurityBeansConfiguration {
 
     @Bean

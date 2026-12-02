@@ -24,6 +24,10 @@ app:
       access-token-ttl: 15m
     cors:
       allowed-origins: http://localhost:4200
+    # High enough for the tests that log in many times in a row; RateLimitTest lowers it
+    rate-limit:
+      requests: 1000
+      window: 1m
   auth:
     refresh-token-ttl: 7d
     password-reset-token-ttl: 30m

@@ -23,6 +23,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 
 /**
  * Request authorization: every request needs a valid access token, except the auth endpoints that start a session
@@ -32,7 +33,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 class WebSecurityConfiguration {
 
     @Bean
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, RateLimitProperties rateLimit) throws Exception {
         http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/forgot-password",
@@ -43,6 +44,9 @@ class WebSecurityConfiguration {
                         .anyRequest().authenticated())
                 // Uses the CorsConfigurationSource bean; it runs before authentication, so a preflight needs no token
                 .cors(Customizer.withDefaults())
+                // After CORS, so a 429 still carries the headers the browser needs to show it to the Angular client.
+                // Created here, not as a bean, so Boot does not also register it as a plain servlet filter
+                .addFilterAfter(new RateLimitFilter(rateLimit), CorsFilter.class)
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
                 // No server session: each request is authenticated by its own token
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
