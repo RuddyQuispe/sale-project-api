@@ -10,7 +10,15 @@ dependencies {
     implementation(project(":inventory"))
     implementation(project(":order"))
 
+    // Spring Modulith is not managed by Spring Boot: its BOM aligns the versions of its modules
+    implementation(platform("org.springframework.modulith:spring-modulith-bom:2.2.0"))
+    testImplementation(platform("org.springframework.modulith:spring-modulith-bom:2.2.0"))
+
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // Detects the application modules at runtime and adds a span each time a call or an event enters a module
+    runtimeOnly("org.springframework.modulith:spring-modulith-starter-insight")
+    // Runs @Observed: the event listeners record a span of their own (see management.observations.annotations)
+    implementation("org.springframework.boot:spring-boot-starter-aspectj")
     // Traces every HTTP request and exports it with OTLP (Jaeger in development)
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
     // Adds a span for every SQL query, inside the trace of its HTTP request
@@ -23,6 +31,8 @@ dependencies {
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
+    testImplementation("org.springframework.modulith:spring-modulith-starter-test")
+    testImplementation("io.micrometer:micrometer-observation-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
