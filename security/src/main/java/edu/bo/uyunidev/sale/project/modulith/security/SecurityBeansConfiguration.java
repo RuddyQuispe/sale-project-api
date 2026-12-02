@@ -7,15 +7,20 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
- * Access-token issuing shared with other modules. Request authorization rules are intentionally not configured yet.
+ * Access-token issuing shared with other modules. Request authorization lives in {@link WebSecurityConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class, RateLimitProperties.class})
 class SecurityBeansConfiguration {
 
     @Bean
     JwtTokenService jwtTokenService(JwtProperties properties) {
         return new JwtTokenService(jwtEncoder(properties), properties);
+    }
+
+    @Bean
+    TotpService totpService() {
+        return new TotpService();
     }
 
     static JwtEncoder jwtEncoder(JwtProperties properties) {

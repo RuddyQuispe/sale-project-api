@@ -20,4 +20,10 @@ public interface AuthService {
      * @throws InvalidRefreshTokenException when the token is missing, unknown, revoked or expired
      */
     AuthTokens refresh(String refreshToken);
+
+    /**
+     * Ends the session of the given refresh token. Missing, unknown or already revoked tokens are ignored, so the
+     * client always ends logged out. Other sessions of the user stay open.
+     */
+    void logout(String refreshToken);
 }

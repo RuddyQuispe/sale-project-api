@@ -32,3 +32,6 @@ build/
 
 ### Eclipse / jdtls output ###
 bin/
+
+### Local secrets ###
+.env

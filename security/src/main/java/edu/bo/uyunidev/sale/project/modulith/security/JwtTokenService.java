@@ -27,12 +27,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class JwtTokenService {
 
-    /**
-     * Value of the {@code typ} header. RFC 9068 requires "at+jwt" so an access token cannot be confused
-     * with other JWTs (for example an OpenID Connect ID token) signed with the same key.
-     */
-    private static final String ACCESS_TOKEN_TYPE = "at+jwt";
-
     private final JwtEncoder encoder;
     private final JwtProperties properties;
 
@@ -42,24 +36,25 @@ public class JwtTokenService {
     public AccessToken issueAccessToken(String subject) {
         // JWT dates are seconds since 1970-01-01T00:00:00Z (RFC 7519 "NumericDate"), so they are Instants
         Instant issuedAt = Instant.now();
-        Instant expiresAt = issuedAt.plus(properties.accessTokenTtl());
+        Instant expiresAt = issuedAt.plus(this.properties.accessTokenTtl());
 
         // ===== PART 1: HEADER -> {"alg":"HS256","typ":"at+jwt"} =====
         // alg: HMAC with SHA-256, a symmetric algorithm: the same secret key signs and verifies.
-        // typ: kind of token (see ACCESS_TOKEN_TYPE).
+        // typ: kind of token. RFC 9068 requires "at+jwt" so an access token cannot be confused
+        // with other JWTs (for example an OpenID Connect ID token) signed with the same key.
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256)
-                .type(ACCESS_TOKEN_TYPE).build();
+                .type("at+jwt").build();
 
         // ===== PART 2: PAYLOAD (claims) -> {"iss":...,"sub":...,"aud":[...],"iat":...,"exp":...,"jti":...} =====
         // The three-letter names are "registered claims" defined by RFC 7519.
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 // iss (issuer): who created the token. A receiver rejects tokens from an unknown issuer.
-                .issuer(properties.issuer())
+                .issuer(this.properties.issuer())
                 // sub (subject): who the token is about, here the user id. Prefer a stable id over the
                 // username, because a username can change and is personal data.
                 .subject(subject)
                 // aud (audience): who the token is meant for. The API rejects tokens issued for another client.
-                .audience(List.of(properties.audience()))
+                .audience(List.of(this.properties.audience()))
                 // iat (issued at): when it was created.
                 .issuedAt(issuedAt)
                 // exp (expiration): after this instant the token is no longer accepted. It is short-lived
@@ -73,7 +68,7 @@ public class JwtTokenService {
         // It has no fields: it is HMAC-SHA256(base64url(header) + "." + base64url(payload), secret key).
         // encode() serializes header and payload, computes the signature and joins the three parts:
         // header.payload.signature
-        String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new AccessToken(value, expiresAt, properties.accessTokenTtl());
+        String value = this.encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new AccessToken(value, expiresAt, this.properties.accessTokenTtl());
     }
 }

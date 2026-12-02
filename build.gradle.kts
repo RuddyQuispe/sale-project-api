@@ -11,13 +11,13 @@ dependencies {
     implementation(project(":order"))
 
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // Traces every HTTP request and exports it with OTLP (Jaeger in development)
+    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
     // Runs the migrations shipped by every module (see spring.flyway.locations)
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
-    // Starts compose.yaml services on bootRun; never packaged in the jar
-    developmentOnly("org.springframework.boot:spring-boot-docker-compose")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
@@ -25,6 +25,11 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+}
+
+// Local runs use application-dev.yaml; the packaged jar has no profile and needs real secrets
+tasks.bootRun {
+    systemProperty("spring.profiles.active", System.getenv("SPRING_PROFILES_ACTIVE") ?: "dev")
 }
 
 tasks.bootJar {

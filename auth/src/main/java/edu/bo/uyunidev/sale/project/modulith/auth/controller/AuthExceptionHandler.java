@@ -11,13 +11,11 @@ import edu.bo.uyunidev.sale.project.modulith.auth.exception.AuthException;
 @RestControllerAdvice(assignableTypes = AuthController.class)
 class AuthExceptionHandler {
 
-    private static final String CODE_PROPERTY = "code";
-
     @ExceptionHandler(AuthException.class)
     ProblemDetail handle(AuthException exception) {
         AuthErrorCode errorCode = exception.getErrorCode();
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), errorCode.getMessage());
-        problem.setProperty(CODE_PROPERTY, errorCode.name());
+        problem.setProperty("code", errorCode.name());
         return problem;
     }
 }

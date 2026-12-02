@@ -1,7 +1,7 @@
-# Local development services. Started automatically by `./gradlew bootRun` (spring-boot-docker-compose).
+# Local development services. Start them with `docker compose up -d` before `./gradlew bootRun`.
 services:
   postgres:
-    image: postgres:18
+    image: postgres:latest
     environment:
       POSTGRES_DB: sale_project
       POSTGRES_USER: sale_project
@@ -18,6 +18,13 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+
+  jaeger:
+    # Traces of the API: UI at http://localhost:16686, OTLP over HTTP on 4318. Keeps traces in memory only
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"
+      - "4318:4318"
 
 volumes:
   postgres-data:

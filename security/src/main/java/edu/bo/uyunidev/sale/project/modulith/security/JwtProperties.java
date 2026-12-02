@@ -19,10 +19,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("app.security.jwt")
 public record JwtProperties(String issuer, String audience, String secret, Duration accessTokenTtl) {
 
-    private static final int MIN_KEY_BYTES = 32;
-
     public JwtProperties {
-        if (secret == null || Base64.getDecoder().decode(secret).length < MIN_KEY_BYTES) {
+        if (secret == null || Base64.getDecoder().decode(secret).length < 32) {
             throw new IllegalArgumentException("app.security.jwt.secret must be a Base64 key of at least 256 bits");
         }
     }

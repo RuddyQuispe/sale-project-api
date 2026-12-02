@@ -1,0 +1,39 @@
+# Local development profile, activated by bootRun.
+# Each value comes from the environment or from a git-ignored .env file in the project root, e.g.:
+#   APP_SECURITY_JWT_SECRET=<head -c 32 /dev/urandom | base64>
+#   APP_AUTH_MFA_ENCRYPTION_PASSWORD=<any long random string>
+#   APP_AUTH_MFA_ENCRYPTION_SALT=<head -c 8 /dev/urandom | xxd -p>
+# The fallbacks below are public and must never be used outside a developer machine.
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  # Database of compose.yaml, started by hand with `docker compose up -d`
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/sale_project}
+    username: ${SPRING_DATASOURCE_USERNAME:sale_project}
+    password: ${SPRING_DATASOURCE_PASSWORD:sale_project}
+
+app:
+  security:
+    jwt:
+      secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+    cors:
+      # Angular dev server (ng serve)
+      allowed-origins: ${APP_SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  auth:
+    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:4200/reset-password}
+    mfa:
+      encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
+      encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}
+
+management:
+  tracing:
+    sampling:
+      # Every request, so each local call shows up in Jaeger (Spring Boot keeps 10% by default)
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # Jaeger of compose.yaml, UI at http://localhost:16686
+          endpoint: ${MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT:http://localhost:4318/v1/traces}

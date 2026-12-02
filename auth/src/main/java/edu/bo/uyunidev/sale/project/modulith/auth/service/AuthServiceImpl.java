@@ -44,15 +44,15 @@ class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthTokens login(String username, String password) {
-        Optional<UserEntity> user = users.findByUsername(username);
-        String storedHash = user.map(UserEntity::getPasswordHash).filter(Objects::nonNull).orElse(UNMATCHABLE_HASH);
-        boolean passwordMatches = passwordEncoder.matches(password, storedHash);
+        Optional<UserEntity> user = this.users.findByUsername(username);
+        String storedHash = user.map(UserEntity::getPasswordHash).orElse(UNMATCHABLE_HASH);
+        boolean passwordMatches = this.passwordEncoder.matches(password, storedHash);
 
         UserEntity authenticated = user
-                .filter(candidate -> passwordMatches && candidate.isEnabled() && candidate.getPasswordHash() != null)
+                .filter(candidate -> passwordMatches && Boolean.TRUE.equals(candidate.getEnabled()) && candidate.getPasswordHash() != null)
                 .orElseThrow(InvalidCredentialsException::new);
 
-        return issueTokens(authenticated);
+        return this.issueTokens(authenticated);
     }
 
     @Override
@@ -61,46 +61,45 @@ class AuthServiceImpl implements AuthService {
         RefreshTokenEntity current = Optional.ofNullable(refreshToken)
                 .filter(token -> !token.isBlank())
                 .map(OpaqueTokens::hash)
-                .flatMap(refreshTokens::findByTokenHash)
+                .flatMap(this.refreshTokens::findByTokenHash)
                 .orElseThrow(InvalidRefreshTokenException::new);
         LocalDateTime now = LocalDateTime.now();
         UserEntity user = current.getUser();
 
-        if (this.isRevoked(current)) {
-            refreshTokens.revokeAllActiveOf(user.getId(), now);
+        if (current.getRevokedAt() != null) {
+            this.refreshTokens.revokeAllActiveOf(user.getId(), now);
             throw new InvalidRefreshTokenException();
         }
-        if (this.isExpired(current, now) || !user.isEnabled()) {
+        if (!now.isBefore(current.getExpiresAt()) || !Boolean.TRUE.equals(user.getEnabled())) {
             throw new InvalidRefreshTokenException();
         }
 
         current.setRevokedAt(now);
-        return issueTokens(user);
+        return this.issueTokens(user);
     }
 
-    private boolean isRevoked(RefreshTokenEntity token) {
-        return token.getRevokedAt() != null;
-    }
-
-    private boolean isExpired(RefreshTokenEntity token, LocalDateTime now) {
-        return !now.isBefore(token.getExpiresAt());
+    @Override
+    @Transactional
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return;
+        }
+        this.refreshTokens.findByTokenHash(OpaqueTokens.hash(refreshToken))
+                .filter(token -> token.getRevokedAt() == null)
+                .ifPresent(token -> token.setRevokedAt(LocalDateTime.now()));
     }
 
     private AuthTokens issueTokens(UserEntity user) {
-        AccessToken accessToken = jwtTokenService.issueAccessToken(user.getId().toString());
+        AccessToken accessToken = this.jwtTokenService.issueAccessToken(user.getId().toString());
         String refreshToken = OpaqueTokens.generate();
-        refreshTokens.save(newRefreshToken(user, refreshToken));
-
-        return new AuthTokens(accessToken, refreshToken, properties.refreshTokenTtl(), mapper.toUserDto(user));
-    }
-
-    private RefreshTokenEntity newRefreshToken(UserEntity user, String rawToken) {
         LocalDateTime now = LocalDateTime.now();
         RefreshTokenEntity token = new RefreshTokenEntity();
         token.setUser(user);
-        token.setTokenHash(OpaqueTokens.hash(rawToken));
+        token.setTokenHash(OpaqueTokens.hash(refreshToken));
         token.setCreatedAt(now);
-        token.setExpiresAt(now.plus(properties.refreshTokenTtl()));
-        return token;
+        token.setExpiresAt(now.plus(this.properties.refreshTokenTtl()));
+        this.refreshTokens.save(token);
+
+        return new AuthTokens(accessToken, refreshToken, this.properties.refreshTokenTtl(), this.mapper.toUserDto(user));
     }
 }

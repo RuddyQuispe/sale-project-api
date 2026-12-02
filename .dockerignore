@@ -1,0 +1,16 @@
+# Allowlist: only what the build needs enters the image context, so local secrets (.env) and IDE files never do
+*
+!gradlew
+!gradle/
+!settings.gradle.kts
+!build.gradle.kts
+!buildSrc/
+!security/
+!notification/
+!auth/
+!inventory/
+!order/
+!src/
+**/build/
+**/bin/
+**/.gradle/

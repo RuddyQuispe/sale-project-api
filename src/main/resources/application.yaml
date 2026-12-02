@@ -1,9 +1,11 @@
 spring:
   application:
     name: sale-project-modulith
+  profiles:
+    default: ${SPRING_PROFILES_DEFAULT:dev}
 
-  # Datasource: provided by compose.yaml in development (spring-boot-docker-compose)
-  # and by SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD in other environments.
+  # Datasource: application-dev.yaml (database of compose.yaml) and application-prod.yaml
+  # (SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD).
   jpa:
     open-in-view: false
     hibernate:
@@ -14,26 +16,56 @@ spring:
     # Each module ships its own migrations; versions are timestamps to avoid collisions
     locations:
       - classpath:db/migration/auth
+      - classpath:db/migration/inventory
+      - classpath:db/migration/order
     placeholders:
       admin_email: ${APP_ADMIN_EMAIL:admin@sale-project.local}
 
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
+    # JavaMail waits forever by default; a stalled SMTP server would pin the async sender threads
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
   mvc:
     # Errors rendered as application/problem+json (RFC 9457)
     problemdetails:
       enabled: true
 
+management:
+  otlp:
+    metrics:
+      export:
+        # The OpenTelemetry starter also pushes metrics over OTLP; only traces are collected for now
+        enabled: false
+
 app:
   security:
     jwt:
       issuer: sale-project-api
       audience: sale-project-web
-      # Development-only key. Every other environment MUST override it with APP_SECURITY_JWT_SECRET
-      # (generate one with: head -c 32 /dev/urandom | base64)
-      secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+      # secret: not declared on purpose, so startup fails when APP_SECURITY_JWT_SECRET is missing
+      # (generate one with: head -c 32 /dev/urandom | base64). Local values: application-dev.yaml
       access-token-ttl: 15m
+    cors:
+      # Required, with no default: a missing value stops startup instead of allowing a development origin
+      allowed-origins: ${APP_SECURITY_CORS_ALLOWED_ORIGINS}
+    # Attempts per client address on login and on each password recovery endpoint
+    rate-limit:
+      requests: 10
+      window: 1m
   auth:
     refresh-token-ttl: 7d
+    password-reset-token-ttl: 30m
+    # password-reset-url: not declared on purpose, so startup fails when APP_AUTH_PASSWORD_RESET_URL is missing
+    # instead of emailing links to a development address
+    mfa:
+      issuer: Sale Project
+      # encryption-password / encryption-salt: not declared on purpose, so startup fails when
+      # APP_AUTH_MFA_ENCRYPTION_PASSWORD / APP_AUTH_MFA_ENCRYPTION_SALT are missing.
+      # Changing them later makes every stored TOTP secret undecryptable
+  notification:
+    mail-from: ${APP_NOTIFICATION_MAIL_FROM:no-reply@sale-project.local}
