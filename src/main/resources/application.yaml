@@ -35,6 +35,13 @@ spring:
     problemdetails:
       enabled: true
 
+management:
+  otlp:
+    metrics:
+      export:
+        # The OpenTelemetry starter also pushes metrics over OTLP; only traces are collected for now
+        enabled: false
+
 app:
   security:
     jwt:

@@ -13,3 +13,6 @@ server:
   # from private network addresses (server.tomcat.remoteip.internal-proxies); if the proxy lives
   # elsewhere, set that property to its address, never to "match everything".
   forward-headers-strategy: native
+
+# Tracing: traces are exported only when MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT is set,
+# so a missing tracing backend never stops the API. Spring Boot samples 10% of requests by default.

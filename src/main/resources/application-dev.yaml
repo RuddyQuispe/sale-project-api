@@ -25,3 +25,15 @@ app:
     mfa:
       encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
       encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}
+
+management:
+  tracing:
+    sampling:
+      # Every request, so each local call shows up in Jaeger (Spring Boot keeps 10% by default)
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # Jaeger of compose.yaml, UI at http://localhost:16686
+          endpoint: ${MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
