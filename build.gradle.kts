@@ -13,6 +13,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     // Traces every HTTP request and exports it with OTLP (Jaeger in development)
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    // Adds a span for every SQL query, inside the trace of its HTTP request
+    implementation("net.ttddyy.observation:datasource-micrometer-spring-boot:2.3.1")
     // Runs the migrations shipped by every module (see spring.flyway.locations)
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
