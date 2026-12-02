@@ -38,3 +38,9 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// Keeps method parameter names in the bytecode, as the Spring Boot plugin does for the root project:
+// Spring MVC needs them to bind @PathVariable/@RequestParam without repeating the name
+tasks.withType<JavaCompile> {
+    options.compilerArgs.add("-parameters")
+}
