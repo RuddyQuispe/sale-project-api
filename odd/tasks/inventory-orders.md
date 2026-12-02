@@ -12,7 +12,7 @@ Rules: no commit without user confirmation; Gentle AI review at most once or twi
 ## Tasks
 - [x] T1 S1,S5 inventory: products + stock entries + tests — inline (Risk: none) — commit "feat(inventory): add product registration and warehouse stock entries"
 - [~] T2 S3 Spring Modulith registry — committed `bebc0be`, reverted by L14 (synchronous events do not use it)
-- [x] T3 S2,S3,S5 orders + synchronous stock reduction events + tests in the `order` module — inline (Risk: item 4, row locks) — commit pending user confirmation
+- [x] T3 S2,S3,S5 orders + synchronous stock reduction events + tests in the `order` module — inline (Risk: item 4, row locks) — commits `cd96f7a` (T2 revert) + `11226ed`
 
 ## Log
 - L1 (2026-12-01) "en inventario se regiostran productos y stock en almacen, en ordenes, sus pedidos que son n productos y van descontando stock en almacen, esto es un demo nomas"
@@ -32,3 +32,5 @@ Rules: no commit without user confirmation; Gentle AI review at most once or twi
 - L14 (2026-12-01) User: "A" → events in `inventory`. T2 (Spring Modulith registry) reverted: only transactional listeners use it. No `status` column: a stored order is always confirmed (a rejection rolls it back); the total is the sum of its lines.
 - L15 (2026-12-01) RED: OrdersTest 6/6 failing (no `order_detail` table). GREEN: OrdersTest 6/6; full suite 76/76. Mutation check: without `@Lock(PESSIMISTIC_WRITE)` `lastUnitIsSoldOnlyOnce` fails with `[201, 201]`, so the test guards the lock. Migration is V20261201_4 (V3 was the reverted `event_publication`, which may already have run on a dev database).
 - L16 (2026-12-01) User: "si es sync y en 1 transaccion, ya no deberia haber es de reservado, sino actualizado directamente" → agreed: nothing is held for later, the stock is reduced directly. User: "unsolo evento verdda?" → no: the second event carries the unit prices back to `order` (S2). User: "usa nombres mas faciles de ingles" → `ReduceStock(reference, items: StockItem)`, `StockReduced(reference, items: ReducedItem)`, `ReduceStockListener` (inventory), `StockReducedListener` (order).
+- L17 (2026-12-01) Review `review-2b17015bf44bf50d` (resilience + reliability, granted) approved and acknowledged. Advisory, non-blocking: R3-lock-order-untested (WARNING, no test with two orders locking shared products in opposite order); R3/R4-lock-no-timeout (SUGGESTION, the `FOR UPDATE` wait has no timeout).
+- L18 (2026-12-01) User: "procede" (test for R3-lock-order-untested) → `ordersWithSharedProductsInOppositeOrderBothSucceed` (10 rounds of A+B vs B+A, all 201). Mutation check: locking item by item in request order makes PostgreSQL report `deadlock detected` and the test fails. Lock timeout (R3/R4) left out: optional for the demo.

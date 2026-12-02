@@ -126,6 +126,35 @@ class OrdersTest {
         this.mvc.perform(get("/api/orders")).andExpect(jsonPath("$.length()").value(1));
     }
 
+    /** Rows are locked in id order whatever the item order, so orders listing shared products in opposite order never deadlock. */
+    @Test
+    void ordersWithSharedProductsInOppositeOrderBothSucceed() throws Exception {
+        Long coffee = this.productWithStock("SKU-001", "12.50", 100);
+        Long tea = this.productWithStock("SKU-002", "4.00", 100);
+        String coffeeThenTea = "[{\"productId\":%d,\"quantity\":1},{\"productId\":%d,\"quantity\":1}]".formatted(coffee, tea);
+        String teaThenCoffee = "[{\"productId\":%d,\"quantity\":1},{\"productId\":%d,\"quantity\":1}]".formatted(tea, coffee);
+
+        // Several rounds, so the two transactions get many chances to interleave
+        int rounds = 10;
+        for (int round = 0; round < rounds; round++) {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Callable<Integer>> orders = List.of(coffeeThenTea, teaThenCoffee).stream()
+                    .<Callable<Integer>>map(items -> () -> {
+                        start.await();
+                        return this.mvc.perform(placeOrder(items)).andReturn().getResponse().getStatus();
+                    })
+                    .toList();
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+                List<Future<Integer>> results = orders.stream().map(executor::submit).toList();
+                start.countDown();
+                assertThat(List.of(results.get(0).get(), results.get(1).get())).containsExactly(201, 201);
+            }
+        }
+
+        assertThat(this.stockOf(coffee)).isEqualTo(100 - 2 * rounds);
+        assertThat(this.stockOf(tea)).isEqualTo(100 - 2 * rounds);
+    }
+
     @Test
     void unknownOrderIsNotFound() throws Exception {
         this.mvc.perform(get("/api/orders/999999"))
