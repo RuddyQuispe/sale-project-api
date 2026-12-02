@@ -1,0 +1,8 @@
+# Production profile (SPRING_PROFILES_ACTIVE=prod): only what differs from application.yaml.
+# application.yaml stays strict on its own, so a missing secret still stops startup with or without this profile.
+server:
+  # The API runs behind a reverse proxy: take the client address and scheme from X-Forwarded-*,
+  # so the rate limit counts per real client instead of per proxy. Tomcat trusts these headers only
+  # from private network addresses (server.tomcat.remoteip.internal-proxies); if the proxy lives
+  # elsewhere, set that property to its address, never to "match everything".
+  forward-headers-strategy: native
