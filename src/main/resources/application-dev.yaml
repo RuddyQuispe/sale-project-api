@@ -16,7 +16,7 @@ app:
       # Angular dev server (ng serve)
       allowed-origins: ${APP_SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:4200}
   auth:
-    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+    password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:4200/reset-password}
     mfa:
       encryption-password: ${APP_AUTH_MFA_ENCRYPTION_PASSWORD:dev-only-mfa-password-change-me}
       encryption-salt: ${APP_AUTH_MFA_ENCRYPTION_SALT:8f2a6c1d9e4b7035}
