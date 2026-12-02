@@ -12,6 +12,9 @@ app:
   security:
     jwt:
       secret: ${APP_SECURITY_JWT_SECRET:A6f7Jl4wT/NE+VYtT3Qwc8ZlYuWtv2uwcWOAS2I0awI=}
+    cors:
+      # Angular dev server (ng serve)
+      allowed-origins: ${APP_SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:4200}
   auth:
     password-reset-url: ${APP_AUTH_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
     mfa:

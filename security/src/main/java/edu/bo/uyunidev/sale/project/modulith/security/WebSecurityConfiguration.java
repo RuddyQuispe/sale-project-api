@@ -1,7 +1,11 @@
 package edu.bo.uyunidev.sale.project.modulith.security;
 
+import java.time.Duration;
+import java.util.List;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,6 +20,9 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Request authorization: every request needs a valid access token, except the auth endpoints that start a session
@@ -34,6 +41,8 @@ class WebSecurityConfiguration {
                         // Spring forwards unhandled errors here; protecting it would turn every error into a 401
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
+                // Uses the CorsConfigurationSource bean; it runs before authentication, so a preflight needs no token
+                .cors(Customizer.withDefaults())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
                 // No server session: each request is authenticated by its own token
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -41,6 +50,21 @@ class WebSecurityConfiguration {
                 // refresh cookie is SameSite=Strict and limited to /api/auth, so cross-site requests never carry it
                 .csrf(AbstractHttpConfigurer::disable);
         return http.build();
+    }
+
+    /** The Angular client runs on another origin; it sends the refresh cookie, so origins are listed exactly. */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(CorsProperties properties) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(properties.allowedOrigins());
+        cors.setAllowedMethods(List.of(HttpMethod.GET.name(), HttpMethod.POST.name()));
+        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        cors.setAllowCredentials(true);
+        // The browser caches the preflight answer instead of repeating it before every request
+        cors.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", cors);
+        return source;
     }
 
     /** Same HS256 key that signs the tokens (JwtTokenService). */

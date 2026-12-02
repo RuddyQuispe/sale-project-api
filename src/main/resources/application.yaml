@@ -41,6 +41,9 @@ app:
       # secret: not declared on purpose, so startup fails when APP_SECURITY_JWT_SECRET is missing
       # (generate one with: head -c 32 /dev/urandom | base64). Local values: application-dev.yaml
       access-token-ttl: 15m
+    cors:
+      # Required, with no default: a missing value stops startup instead of allowing a development origin
+      allowed-origins: ${APP_SECURITY_CORS_ALLOWED_ORIGINS}
   auth:
     refresh-token-ttl: 7d
     password-reset-token-ttl: 30m

@@ -22,6 +22,8 @@ app:
       audience: sale-project-web
       secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       access-token-ttl: 15m
+    cors:
+      allowed-origins: http://localhost:4200
   auth:
     refresh-token-ttl: 7d
     password-reset-token-ttl: 30m
