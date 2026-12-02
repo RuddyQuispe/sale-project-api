@@ -28,7 +28,7 @@ class JwtTokenServiceTest {
     void issuesSignedAccessTokenFollowingRfc9068() {
         Instant before = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
-        AccessToken token = service.issueAccessToken("42");
+        AccessToken token = service.issueAccessToken("42", "session-1");
         Jwt jwt = decode(token);
 
         assertThat(jwt.getHeaders()).containsEntry("typ", "at+jwt");
@@ -38,14 +38,15 @@ class JwtTokenServiceTest {
         assertThat(jwt.getIssuedAt()).isBetween(before, Instant.now());
         assertThat(jwt.getExpiresAt()).isEqualTo(jwt.getIssuedAt().plus(TTL));
         assertThat(jwt.getId()).isNotBlank();
+        assertThat(jwt.getClaimAsString("sid")).isEqualTo("session-1");
         assertThat(jwt.getClaims()).doesNotContainKey("roles");
         assertThat(token.expiresIn()).isEqualTo(TTL);
     }
 
     @Test
     void eachTokenHasUniqueId() {
-        Jwt first = decode(service.issueAccessToken("42"));
-        Jwt second = decode(service.issueAccessToken("42"));
+        Jwt first = decode(service.issueAccessToken("42", "session-1"));
+        Jwt second = decode(service.issueAccessToken("42", "session-1"));
 
         assertThat(first.getId()).isNotEqualTo(second.getId());
     }

@@ -1,6 +1,7 @@
 package edu.bo.uyunidev.sale.project.modulith.auth.entity;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -31,6 +32,10 @@ public class RefreshTokenEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
+
+    /** Shared by every token of one login: rotation keeps it, a new login gets a new one. */
+    @Column(name = "session_id", nullable = false, updatable = false)
+    private UUID sessionId;
 
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;

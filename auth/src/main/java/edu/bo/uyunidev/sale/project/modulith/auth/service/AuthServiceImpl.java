@@ -52,7 +52,7 @@ class AuthServiceImpl implements AuthService {
                 .filter(candidate -> passwordMatches && Boolean.TRUE.equals(candidate.getEnabled()) && candidate.getPasswordHash() != null)
                 .orElseThrow(InvalidCredentialsException::new);
 
-        return this.issueTokens(authenticated);
+        return this.issueTokens(authenticated, UUID.randomUUID());
     }
 
     @Override
@@ -75,7 +75,7 @@ class AuthServiceImpl implements AuthService {
         }
 
         current.setRevokedAt(now);
-        return this.issueTokens(user);
+        return this.issueTokens(user, current.getSessionId());
     }
 
     @Override
@@ -89,17 +89,19 @@ class AuthServiceImpl implements AuthService {
                 .ifPresent(token -> token.setRevokedAt(LocalDateTime.now()));
     }
 
-    private AuthTokens issueTokens(UserEntity user) {
-        AccessToken accessToken = this.jwtTokenService.issueAccessToken(user.getId().toString());
+    private AuthTokens issueTokens(UserEntity user, UUID sessionId) {
+        AccessToken accessToken = this.jwtTokenService.issueAccessToken(user.getId().toString(), sessionId.toString());
         String refreshToken = OpaqueTokens.generate();
         LocalDateTime now = LocalDateTime.now();
         RefreshTokenEntity token = new RefreshTokenEntity();
         token.setUser(user);
+        token.setSessionId(sessionId);
         token.setTokenHash(OpaqueTokens.hash(refreshToken));
         token.setCreatedAt(now);
         token.setExpiresAt(now.plus(this.properties.refreshTokenTtl()));
         this.refreshTokens.save(token);
 
-        return new AuthTokens(accessToken, refreshToken, this.properties.refreshTokenTtl(), this.mapper.toUserDto(user));
+        return new AuthTokens(accessToken, refreshToken, this.properties.refreshTokenTtl(), this.mapper.toUserDto(user),
+                sessionId.toString());
     }
 }
